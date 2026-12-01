@@ -64,6 +64,7 @@ jobs:
           fi
           if [ -n "$SLUGS" ]; then node scripts/fetch.mjs $SLUGS; fi
           node scripts/fetch.mjs --next
+          node scripts/fetch.mjs --missing-placements
 
       - name: Rebuild ratings
         if: steps.gate.outputs.run == 'true'

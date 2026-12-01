@@ -69,3 +69,10 @@ export function updatePeriod(me, games, opts = DEFAULTS) {
   const rd = Math.min(opts.maxRd, Math.max(opts.minRd, phiNew * SCALE));
   return { rating: me.rating + perGame.reduce((x, y) => x + y, 0), rd, vol, perGame };
 }
+
+// Chance that a beats b, counting both players' uncertainty (Glicko's
+// "expected score" with the two RDs combined).
+export function winProbability(a, b) {
+  const phi = Math.sqrt(a.rd * a.rd + b.rd * b.rd) / SCALE;
+  return 1 / (1 + Math.exp(-g(phi) * (a.rating - b.rating) / SCALE));
+}
