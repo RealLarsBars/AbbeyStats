@@ -312,6 +312,7 @@ let victories = {};
 let playerPlacements = {};
 let eventStrength = {};
 let slugToEventName = {};
+let data_settledFrom = {};   // date each player's rating settled
 
 function setStatus(state, msg) {
   const dot = document.getElementById('status-dot');
@@ -399,6 +400,7 @@ function processJSON(data) {
   idToMainTag={}; latestTagDate={}; upsets=[];
 
   const pIndex = data.players || {};
+  data_settledFrom = Object.fromEntries(Object.entries(pIndex).map(([id, q]) => [id, q.settled_from]));
   Object.entries(pIndex).forEach(([id,p]) => { idToMainTag[id] = p.tag; });
 
   // Build per-player ELO delta lookup: eloLookup[pid][oppId_date] = delta
@@ -1597,7 +1599,9 @@ async function drawStatCard(info) {
   font('600', 16, BODY); text('last 6 months', PAD + eloW + 18, 366, C.muted);
 
   // rating chart, right side
-  const hist = (p.eloHistory || []).map(h => h.elo_after).filter(v => v != null);
+  // Leave out the first few nights while the rating was still settling.
+  const from = data_settledFrom[id];
+  const hist = (p.eloHistory || []).filter(h => !from || h.date >= from).map(h => h.elo_after).filter(v => v != null);
   const cx0 = 560, cy0 = 232, cw = W - PAD - cx0, ch = 156;
   rrect(cx0, cy0, cw, ch, 10); x.fillStyle = 'rgba(22,22,22,0.85)'; x.fill();
   x.strokeStyle = C.line; x.lineWidth = 1; x.stroke();

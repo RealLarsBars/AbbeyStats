@@ -64,6 +64,7 @@ const eventOrder = Object.keys(setsByEvent)
   .sort((a, b) => byTime(a.sets[0], b.sets[0]));
 
 const r = {}, stats = {}, history = {}, outSets = [];
+const settledFrom = {};   // first event a player walked into with a settled rating
 const round2 = x => Math.round(x * 100) / 100;
 
 for (const { slug, sets } of eventOrder) {
@@ -87,6 +88,10 @@ for (const { slug, sets } of eventOrder) {
     games[s.winner_id].push({ opp: pre[s.loser_id], score: 1, s });
     games[s.loser_id].push({ opp: pre[s.winner_id], score: 0, s });
   }
+
+  for (const id of Object.keys(pre))
+    if (!settledFrom[id] && pre[id].rd <= UPSET_MAX_RD && stats[id].sets >= UPSET_GRACE_SETS)
+      settledFrom[id] = sets[0].completed_at.slice(0, 10);
 
   const post = {}, gameDelta = new Map();
   for (const id of Object.keys(pre)) {
@@ -152,6 +157,7 @@ for (const [id, st] of Object.entries(stats)) {
     last_played: history[id].at(-1).date,
     elo: round2(r[id].rating), rd: round2(rd), provisional: rd > PROVISIONAL_RD,
     elo_baseline: baseline, six_month_gain: round2(r[id].rating - baseline),
+    ...(settledFrom[id] ? { settled_from: settledFrom[id] } : {}),
   };
 }
 
