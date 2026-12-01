@@ -1,0 +1,1424 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>SFMelee Stats</title>
+<meta property="og:title" content="SFMelee Stats | Abbey Tavern">
+<meta property="og:description" content="Live ELO rankings, head-to-head records, win streaks, and full player match histories for the SF Melee community.">
+<meta property="og:image" content="https://sfmelee.com/assets/banner.png">
+<meta property="og:url" content="https://sfmelee.com/">
+<meta property="og:type" content="website">
+<meta name="theme-color" content="#298e4e">
+
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="SFMelee Stats | Abbey Tavern">
+<meta name="twitter:description" content="Live ELO rankings, head-to-head records, win streaks, and full player match histories for the SF Melee community.">
+<meta name="twitter:image" content="https://sfmelee.com/assets/banner.png">
+
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:ital,wght@0,400;0,600;0,700;0,800;1,700&family=Barlow:wght@400;500;600&display=swap" rel="stylesheet">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Cardo:ital@1&family=Jost:wght@400;500&display=swap" rel="stylesheet">
+<style>
+:root {
+  --green: #298e4e; --green-light: #32b060; --yellow: #e9bc4b; --bg: #0d0d0d;
+  --surface: #161616; --surface2: #1e1e1e; --surface3: #2a2a2a; --border: #2a2a2a; 
+  --text: #f0f0f0; --text-muted: #888; --win: #298e4e; --loss: #b03232; --radius: 6px;
+}
+* { margin: 0; padding: 0; box-sizing: border-box; }
+body { font-family: 'Barlow', sans-serif; background: var(--bg); color: var(--text); min-height: 100vh; font-size: 15px; }
+
+.site-header { background: var(--surface); border-bottom: 2px solid var(--green); padding: 0 24px; display: flex; align-items: center; justify-content: space-between; height: 58px; position: sticky; top: 0; z-index: 100; }
+.logo { font-family: 'Barlow Condensed', sans-serif; font-weight: 800; font-size: 22px; color: var(--text); }
+.logo span { color: var(--green); }
+.logo em { color: var(--yellow); font-style: normal; }
+
+.nav-tabs { display: flex; gap: 2px; padding: 16px 24px 0; border-bottom: 1px solid var(--border); background: var(--surface); overflow-x: auto; scrollbar-width: none; }
+.tab-btn { font-family: 'Barlow Condensed', sans-serif; font-weight: 700; font-size: 14px; text-transform: uppercase; background: none; border: none; color: var(--text-muted); padding: 10px 20px; cursor: pointer; border-bottom: 3px solid transparent; white-space: nowrap; }
+.tab-btn.active { color: var(--yellow); border-bottom-color: var(--yellow); }
+
+.main { max-width: 1100px; margin: 0 auto; padding: 28px 24px; }
+.tab-panel { display: none; }
+.tab-panel.active { display: block; }
+
+.status-bar { display: flex; align-items: center; gap: 8px; font-size: 13px; color: var(--text-muted); margin-bottom: 20px; background: var(--surface2); padding: 8px 14px; border-radius: var(--radius); border: 1px solid var(--border); }
+.status-dot { width: 8px; height: 8px; border-radius: 50%; background: #555; transition: background 0.3s; }
+.status-dot.ok { background: var(--green); }
+.status-dot.err { background: var(--loss); box-shadow: 0 0 8px var(--loss); }
+.status-dot.loading { background: var(--yellow); animation: pulse 1s infinite; }
+@keyframes pulse { 0%,100%{opacity:1} 50%{opacity:0.3} }
+
+.section-title { font-family: 'Barlow Condensed', sans-serif; font-weight: 800; font-size: 20px; margin-bottom: 16px; display: flex; align-items: center; gap: 10px; }
+.section-title::after { content: ''; flex: 1; height: 1px; background: var(--border); }
+
+table { width: 100%; border-collapse: collapse; font-size: 14px; }
+th { font-family: 'Barlow Condensed', sans-serif; font-size: 11px; text-transform: uppercase; color: var(--text-muted); padding: 8px 12px; text-align: left; border-bottom: 1px solid var(--border); }
+td { padding: 9px 12px; border-bottom: 1px solid #1a1a1a; }
+
+.player-name-cell { font-family: 'Barlow Condensed', sans-serif; font-weight: 700; font-size: 16px; cursor: pointer; }
+.player-name-cell:hover { color: var(--green-light); }
+.elo-val { font-family: 'Barlow Condensed', sans-serif; font-weight: 700; font-size: 18px; color: var(--yellow); }
+.an-val { font-family: 'Barlow Condensed', sans-serif; font-weight: 700; font-size: 16px; color: var(--text-muted); text-align: center; }
+
+.stat-card { background: var(--surface); border: 1px solid var(--border); border-left: 3px solid var(--green); border-radius: var(--radius); padding: 16px; position: relative; overflow: hidden; align-self: start; }
+.stat-card.yellow { border-left-color: var(--yellow); }
+.stat-card.red { border-left-color: var(--loss); }
+.profile-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 14px; margin-bottom: 28px; }
+.stat-label { font-size: 10px; text-transform: uppercase; color: var(--text-muted); font-weight: 700; }
+.stat-value { font-family: 'Barlow Condensed', sans-serif; font-weight: 800; font-size: 28px; margin-top: 4px; }
+
+.btn { font-family: 'Barlow Condensed', sans-serif; font-weight: 700; padding: 8px 16px; border-radius: var(--radius); border: none; cursor: pointer; background: var(--green); color: #fff; }
+.btn-outline { background: transparent; border: 1px solid var(--border); color: var(--text); font-size: 12px; }
+
+input[type="text"], input[type="number"], select { background: var(--surface2); border: 1px solid var(--border); color: var(--text); padding: 8px; border-radius: 4px; font-family: 'Barlow', sans-serif; font-size: 13px; }
+
+.form-dots { display: flex; gap: 4px; align-items: center; flex-wrap: wrap; }
+.dot-wrap { position: relative; cursor: pointer; display: flex; align-items: center; justify-content: center; width: 14px; height: 14px; }
+.form-dot { width: 10px; height: 10px; border-radius: 50%; transition: transform 0.15s ease; }
+.dot-wrap:hover .form-dot { transform: scale(1.4); }
+.dot-wrap::after {
+    content: attr(data-tooltip);
+    position: absolute; bottom: 100%; left: 50%;
+    transform: translateX(-50%) translateY(-6px);
+    background: var(--surface3); color: #fff;
+    padding: 5px 10px; border-radius: 4px; font-size: 12px; font-weight: 600;
+    white-space: nowrap; opacity: 0; visibility: hidden;
+    z-index: 1000; border: 1px solid var(--border);
+    box-shadow: 0 4px 10px rgba(0,0,0,0.5); pointer-events: none;
+    transition: opacity 0.15s ease, transform 0.15s ease;
+}
+.dot-wrap:hover::after { opacity: 1; visibility: visible; transform: translateX(-50%) translateY(-2px); }
+.form-dot.w { background: var(--green); }
+.form-dot.l { background: var(--loss); }
+
+.matchup-list { display: flex; flex-direction: column; gap: 8px; }
+.matchup-row { display: flex; align-items: center; justify-content: space-between; background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); padding: 10px 14px; }
+
+.autocomplete-list { position: absolute; top: 100%; left: 0; right: 0; background: var(--surface2); border: 1px solid var(--border); z-index: 500; max-height: 200px; overflow-y: auto; display: none; }
+.autocomplete-item { padding: 9px 12px; cursor: pointer; font-weight: 600; }
+.autocomplete-item:hover { background: var(--surface3); }
+.stat-list-item { display:flex; justify-content:space-between; align-items:center; padding: 6px 0; border-bottom: 1px solid var(--surface2); }
+.stat-list-item:last-child { border-bottom: none; padding-bottom: 0; }
+
+/* ── HAMBURGER HEADER ── */
+.sfm-header {
+  font-family: 'Jost', sans-serif;
+  background-color: #244E8A;
+  border-bottom: 1px solid rgba(255,255,255,0.15);
+  position: sticky;
+  top: 0;
+  z-index: 1000;
+}
+.sfm-header-inner {
+  max-width: 1080px;
+  margin: 0 auto;
+  padding: 0 1.5rem;
+  height: 56px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+.sfm-burger-btn {
+  background: none;
+  border: 1px solid rgba(255,255,255,0.2);
+  border-radius: 8px;
+  width: 38px;
+  height: 38px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  cursor: pointer;
+  padding: 0;
+  transition: background 0.15s, border-color 0.15s;
+}
+.sfm-burger-btn:hover { background: rgba(255,255,255,0.1); border-color: rgba(255,255,255,0.35); }
+.sfm-burger-btn span {
+  display: block;
+  width: 18px;
+  height: 1.5px;
+  background: #fff;
+  border-radius: 2px;
+  transition: transform 0.2s, opacity 0.2s;
+  transform-origin: center;
+}
+.sfm-header.open .sfm-burger-btn span:nth-child(1) { transform: translateY(6.5px) rotate(45deg); }
+.sfm-header.open .sfm-burger-btn span:nth-child(2) { opacity: 0; }
+.sfm-header.open .sfm-burger-btn span:nth-child(3) { transform: translateY(-6.5px) rotate(-45deg); }
+.sfm-header-right { display: flex; align-items: center; gap: 1rem; }
+.sfm-header-meta { text-align: right; }
+.sfm-header-meta #last-updated { font-size: 11px; color: var(--yellow, #f0c040); }
+.sfm-header-meta #match-count-header { font-size: 11px; color: var(--text-muted, rgba(255,255,255,0.5)); }
+.sfm-register-btn {
+  font-family: 'Jost', sans-serif;
+  font-size: 0.75rem;
+  font-weight: 500;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  background: #fff;
+  color: #244E8A;
+  border-radius: 6px;
+  padding: 0 1rem;
+  height: 32px;
+  display: flex;
+  align-items: center;
+  text-decoration: none;
+  white-space: nowrap;
+  transition: opacity 0.15s;
+}
+.sfm-register-btn:hover { opacity: 0.88; }
+.sfm-menu {
+  position: absolute;
+  top: 56px;
+  left: 0;
+  right: 0;
+  background: #1a3d6e;
+  border-bottom: 1px solid rgba(255,255,255,0.15);
+  overflow: hidden;
+  max-height: 0;
+  transition: max-height 0.3s ease, opacity 0.2s ease;
+  opacity: 0;
+  z-index: 999;
+}
+.sfm-header.open .sfm-menu { max-height: 500px; opacity: 1; }
+.sfm-menu-inner {
+  max-width: 1080px;
+  margin: 0 auto;
+  padding: 1.25rem 1.5rem 1.75rem;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 0;
+}
+.sfm-menu-col-title {
+  font-size: 0.65rem;
+  font-weight: 500;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  color: rgba(255,255,255,0.45);
+  margin-bottom: 0.75rem;
+  padding-top: 1rem;
+}
+.sfm-menu-links { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; }
+.sfm-menu-links li a {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 1rem;
+  font-weight: 400;
+  color: rgba(255,255,255,0.85);
+  text-decoration: none;
+  padding: 0.5rem 0;
+  border-bottom: 1px solid rgba(255,255,255,0.07);
+  transition: color 0.12s;
+}
+.sfm-menu-links li:last-child a { border-bottom: none; }
+.sfm-menu-links li a:hover { color: #fff; }
+.sfm-menu-links li a svg { width: 15px; height: 15px; fill: currentColor; opacity: 0.6; flex-shrink: 0; }
+.sfm-overlay { display: none; position: fixed; inset: 0; z-index: 998; }
+.sfm-overlay.active { display: block; }
+
+</style>
+</head>
+<body>
+
+<div style="position:relative;">
+  <header class="sfm-header" id="sfm-header">
+    <div class="sfm-header-inner">
+      <button class="sfm-burger-btn" id="sfm-burger" aria-label="Menu" aria-expanded="false">
+        <span></span><span></span><span></span>
+      </button>
+      <div class="sfm-header-right">
+        <div class="sfm-header-meta">
+          <div id="last-updated">Loading...</div>
+          <div id="match-count-header">—</div>
+        </div>
+        <a href="https://www.start.gg/abbey" target="_blank" rel="noopener" class="sfm-register-btn">Register →</a>
+      </div>
+    </div>
+    <div class="sfm-menu" id="sfm-menu">
+      <div class="sfm-menu-inner">
+        <div>
+          <p class="sfm-menu-col-title">Navigate</p>
+          <ul class="sfm-menu-links">
+            <li><a href="https://sfmelee.com/"><svg viewBox="0 0 24 24"><path d="M10 20v-6h4v6h5v-8h3L12 3 2 12h3v8z"/></svg>Home</a></li>
+            <li><a href="https://sfmelee.com/#venues"><svg viewBox="0 0 24 24"><path d="M12 2C8.13 2 5 5.13 5 9c0 5.25 7 13 7 13s7-7.75 7-13c0-3.87-3.13-7-7-7zm0 9.5c-1.38 0-2.5-1.12-2.5-2.5s1.12-2.5 2.5-2.5 2.5 1.12 2.5 2.5-1.12 2.5-2.5 2.5z"/></svg>Venues</a></li>
+            <li><a href="https://sfmelee.com/abbey-data"><svg viewBox="0 0 24 24"><path d="M19 3H5c-1.1 0-2 .9-2 2v14c0 1.1.9 2 2 2h14c1.1 0 2-.9 2-2V5c0-1.1-.9-2-2-2zm-7 14H7v-2h5v2zm5-4H7v-2h10v2zm0-4H7V7h10v2z"/></svg>Abbey Stats</a></li>
+            <li><a href="https://sfmelee.com/category/talk-of-the-tavern/"><svg viewBox="0 0 24 24"><path d="M20 2H4c-1.1 0-2 .9-2 2v18l4-4h14c1.1 0 2-.9 2-2V4c0-1.1-.9-2-2-2zm-2 12H6v-2h12v2zm0-3H6V9h12v2zm0-3H6V6h12v2z"/></svg>Blog</a></li>
+            <li><a href="https://sfmelee.com/useful-links/"><svg viewBox="0 0 24 24"><path d="M3.9 12c0-1.71 1.39-3.1 3.1-3.1h4V7H7c-2.76 0-5 2.24-5 5s2.24 5 5 5h4v-1.9H7c-1.71 0-3.1-1.39-3.1-3.1zM8 13h8v-2H8v2zm9-6h-4v1.9h4c1.71 0 3.1 1.39 3.1 3.1s-1.39 3.1-3.1 3.1h-4V17h4c2.76 0 5-2.24 5-5s-2.24-5-5-5z"/></svg>Useful Links</a></li>
+          </ul>
+        </div>
+        <div>
+          <p class="sfm-menu-col-title">Community</p>
+          <ul class="sfm-menu-links">
+            <li><a href="https://www.start.gg/abbey" target="_blank"><svg viewBox="0 0 24 24"><path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm-2 14.5v-9l7 4.5-7 4.5z"/></svg>Abbey Start.gg</a></li>
+            <li><a href="https://discord.gg/PxSJukFFX4" target="_blank"><svg viewBox="0 0 24 24"><path d="M20.317 4.37a19.791 19.791 0 0 0-4.885-1.515.074.074 0 0 0-.079.037c-.21.375-.444.864-.608 1.25a18.27 18.27 0 0 0-5.487 0 12.64 12.64 0 0 0-.617-1.25.077.077 0 0 0-.079-.037A19.736 19.736 0 0 0 3.677 4.37a.07.07 0 0 0-.032.027C.533 9.046-.32 13.58.099 18.057a.082.082 0 0 0 .031.057 19.9 19.9 0 0 0 5.993 3.03.078.078 0 0 0 .084-.028c.462-.63.874-1.295 1.226-1.994a.076.076 0 0 0-.041-.106 13.107 13.107 0 0 1-1.872-.892.077.077 0 0 1-.008-.128 10.2 10.2 0 0 0 .372-.292.074.074 0 0 1 .077-.01c3.928 1.793 8.18 1.793 12.062 0a.074.074 0 0 1 .078.01c.12.098.246.198.373.292a.077.077 0 0 1-.006.127 12.299 12.299 0 0 1-1.873.892.077.077 0 0 0-.041.107c.36.698.772 1.362 1.225 1.993a.076.076 0 0 0 .084.028 19.839 19.839 0 0 0 6.002-3.03.077.077 0 0 0 .032-.054c.5-5.177-.838-9.674-3.549-13.66a.061.061 0 0 0-.031-.03z"/></svg>Discord</a></li>
+            <li><a href="https://www.twitch.tv/sfmelee" target="_blank"><svg viewBox="0 0 24 24"><path d="M11.571 4.714h1.715v5.143H11.57zm4.715 0H18v5.143h-1.714zM6 0L1.714 4.286v15.428h5.143V24l4.286-4.286h3.428L22.286 12V0zm14.571 11.143l-3.428 3.428h-3.429l-3 3v-3H6.857V1.714h13.714z"/></svg>Twitch</a></li>
+            <li><a href="https://www.youtube.com/@SFMelee415" target="_blank"><svg viewBox="0 0 24 24"><path d="M23.498 6.186a3.016 3.016 0 0 0-2.122-2.136C19.505 3.545 12 3.545 12 3.545s-7.505 0-9.377.505A3.017 3.017 0 0 0 .502 6.186C0 8.07 0 12 0 12s0 3.93.502 5.814a3.016 3.016 0 0 0 2.122 2.136c1.871.505 9.376.505 9.376.505s7.505 0 9.377-.505a3.015 3.015 0 0 0 2.122-2.136C24 15.93 24 12 24 12s0-3.93-.502-5.814zM9.545 15.568V8.432L15.818 12l-6.273 3.568z"/></svg>YouTube</a></li>
+            <li><a href="https://slippi.gg/" target="_blank"><svg viewBox="0 0 24 24"><path d="M12 2a10 10 0 1 0 0 20A10 10 0 0 0 12 2zm-2 14.5v-9l7 4.5-7 4.5z"/></svg>Slippi.gg</a></li>
+          </ul>
+        </div>
+      </div>
+    </div>
+  </header>
+  <div class="sfm-overlay" id="sfm-overlay"></div>
+</div>
+
+<script>
+(function() {
+  var header = document.getElementById('sfm-header');
+  var burger = document.getElementById('sfm-burger');
+  var overlay = document.getElementById('sfm-overlay');
+  function toggle() { var o = header.classList.toggle('open'); burger.setAttribute('aria-expanded', o); overlay.classList.toggle('active', o); }
+  function close() { header.classList.remove('open'); burger.setAttribute('aria-expanded','false'); overlay.classList.remove('active'); }
+  burger.addEventListener('click', toggle);
+  overlay.addEventListener('click', close);
+  document.addEventListener('keydown', function(e){ if(e.key==='Escape') close(); });
+})();
+</script>
+
+<div class="nav-tabs">
+  <button class="tab-btn active" onclick="switchTab('rankings')">🏆 Rankings</button>
+  <button class="tab-btn" onclick="switchTab('h2h')">⚔️ H2H</button>
+  <button class="tab-btn" onclick="switchTab('player')">📊 Profiles</button>
+  <button class="tab-btn" onclick="switchTab('events')">📅 Events</button>
+  <button class="tab-btn" onclick="switchTab('leaderboards')">🏅 Leaderboards</button>
+</div>
+
+<div class="main">
+  <div class="status-bar">
+    <div class="status-dot" id="status-dot"></div>
+    <span id="status-text">Connecting to sheets...</span>
+    <button class="btn btn-outline" style="margin-left:auto" onclick="loadAndParse()">↺ Reload</button>
+  </div>
+
+  <div class="tab-panel active" id="tab-rankings">
+    <div class="section-title">ELO Rankings</div>
+    <div style="display:flex; gap:10px; margin-bottom:20px; align-items:center; flex-wrap:wrap;">
+      <input type="text" id="ranking-filter" placeholder="Search player..." oninput="renderRankings()" autocomplete="off" style="width:140px">
+      <input type="number" id="ranking-min" placeholder="Min ELO" oninput="renderRankings()" style="width:80px">
+      <input type="number" id="ranking-max" placeholder="Max ELO" oninput="renderRankings()" style="width:80px">
+      
+      <select id="ranking-event-filter" onchange="renderRankings()" style="width:180px;">
+        <option value="">All Events</option>
+      </select>
+
+      <select id="ranking-sort" onchange="renderRankings()" style="margin-left:auto;">
+        <option value="elo">Sort by ELO</option>
+        <option value="winrate">Sort by Win Rate</option>
+        <option value="gain6m">Sort by 6-Month Gain</option>
+        <option value="alpha">Sort Alphabetical</option>
+        <option value="aerius">Sort by Aerius Number</option>
+      </select>
+      <button class="btn btn-outline" id="sort-dir" onclick="toggleSortDir()" style="padding:4px 8px; font-size:16px;" title="Reverse Order">⬇️</button>
+    </div>
+    <table id="rankings-table">
+      <thead>
+        <tr><th>Rank</th><th>Player</th><th>ELO</th><th style="text-align:center;">AN</th><th>Record</th><th>Win Rate</th><th title="ELO change over rolling 6 months">6-Mo ±</th><th>Last Run</th></tr>
+      </thead>
+      <tbody id="rankings-body"></tbody>
+    </table>
+  </div>
+
+  <div class="tab-panel" id="tab-h2h">
+    <div class="section-title">Head to Head</div>
+    <div style="display:flex; gap:10px; margin-bottom:20px; position:relative;">
+      <div style="position:relative; flex:1">
+        <input type="text" id="h2h-p1" placeholder="Player 1" oninput="showAC(this,'ac-p1')" onblur="hideAC('ac-p1')" style="width:100%" autocomplete="off">
+        <div id="ac-p1" class="autocomplete-list"></div>
+      </div>
+      <span style="align-self:center">VS</span>
+      <div style="position:relative; flex:1">
+        <input type="text" id="h2h-p2" placeholder="Player 2" oninput="showAC(this,'ac-p2')" onblur="hideAC('ac-p2')" style="width:100%" autocomplete="off">
+        <div id="ac-p2" class="autocomplete-list"></div>
+      </div>
+      <button class="btn" onclick="renderH2H()">Search</button>
+    </div>
+    <div id="h2h-result"></div>
+  </div>
+
+  <div class="tab-panel" id="tab-player">
+    <div class="section-title">Player Stats</div>
+    <div style="display:flex; gap:10px; margin-bottom:20px; position:relative;">
+      <div style="position:relative; width:300px">
+        <input type="text" id="profile-search" placeholder="Search player..." oninput="showAC(this,'ac-profile')" onblur="hideAC('ac-profile')" style="width:100%" autocomplete="off">
+        <div id="ac-profile" class="autocomplete-list"></div>
+      </div>
+      <button class="btn" onclick="renderProfile()">View</button>
+      <button class="btn btn-outline" onclick="copyProfileLink()">🔗 Copy Link</button>
+    </div>
+    <div id="profile-content"></div>
+  </div>
+
+  <div class="tab-panel" id="tab-events">
+    <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:16px;flex-wrap:wrap;gap:10px;">
+      <div class="section-title" style="margin-bottom:0">Events</div>
+      <select id="events-filter" onchange="filterEvents()" style="width:280px;font-family:'Barlow Condensed',sans-serif;font-weight:700;font-size:14px;">
+        <option value="">All Events</option>
+      </select>
+    </div>
+    <div id="events-content"></div>
+  </div>
+
+  <div class="tab-panel" id="tab-leaderboards">
+    <div class="section-title">Global Leaderboards</div>
+    <div style="display:grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap:20px;" id="lb-content"></div>
+  </div>
+</div>
+
+<script>
+let masterMatches = []; let allMatches = []; let players = {}; let playerNames = [];
+let idToMainTag = {}; let latestTagDate = {}; let upsets = [];
+let sortDesc = true;
+let placements = {};
+let victories = {};
+let playerPlacements = {};
+let eventStrength = {};
+let slugToEventName = {};
+
+function setStatus(state, msg) {
+  const dot = document.getElementById('status-dot');
+  dot.className = 'status-dot ' + state;
+  document.getElementById('status-text').textContent = msg;
+}
+
+function toggleSortDir() {
+  sortDesc = !sortDesc;
+  document.getElementById('sort-dir').innerHTML = sortDesc ? '⬇️' : '⬆️';
+  renderRankings();
+}
+
+// ════════════════════════════════════════
+//  MAIN LOADER
+// ════════════════════════════════════════
+function loadAndParse() {
+  setStatus('loading', 'Loading data...');
+  if (window.ABBEY_INLINE_DATA) {
+    try { processJSON(window.ABBEY_INLINE_DATA); } catch(e) { setStatus('err', 'Parse error: '+e.message); console.error(e); }
+    return;
+  }
+  const sources = ['/wp-content/uploads/abbey-data.json', '/abbey-data.json'];
+  function tryNext(i) {
+    if (i >= sources.length) { setStatus('err', 'All data sources failed'); return; }
+    fetch(sources[i] + '?_=' + Date.now(), { cache: 'no-store' })
+      .then(r => { if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); })
+      .then(data => { try { processJSON(data); } catch(e) { setStatus('err', 'Parse error: '+e.message); console.error(e); } })
+      .catch(err => { console.warn('Source ' + sources[i] + ' failed:', err.message); tryNext(i + 1); });
+  }
+  tryNext(0);
+}
+
+function processJSON(data) {
+  masterMatches=[]; allMatches=[]; players={}; playerNames=[];
+  idToMainTag={}; latestTagDate={}; upsets=[];
+
+  const pIndex = data.players || {};
+  Object.entries(pIndex).forEach(([id,p]) => { idToMainTag[id] = p.tag; });
+
+  // Build per-player ELO delta lookup: eloLookup[pid][oppId_date] = delta
+  // Also store full elo history on player for the chart
+  // Key includes round because two players can face each other more than
+  // once on the same date (bracket reset, pools + bracket set, etc). When
+  // completed_at is missing this collapses to day-level granularity, so
+  // round is what keeps a rematch's delta from silently overwriting the
+  // first match's delta in this lookup.
+  const eloLookup = {};
+  Object.entries(data.elo || {}).forEach(([id, hist]) => {
+    eloLookup[id] = {};
+    hist.forEach(h => {
+      const key = h.opponent_id + '_' + (h.completed_at || h.date) + '_' + (h.round || '');
+      eloLookup[id][key] = h.elo_delta;
+    });
+  });
+
+  (data.sets || []).forEach(s => {
+    const wId=s.winner_id, lId=s.loser_id;
+    [wId,lId].forEach(id => {
+      if (!players[id]) players[id]={elo:1500,adjustedElo:1500,wins:0,losses:0,sets:0,
+        history:[],abbeys:new Set(),maxAbbeyStreak:0,sixMonthGain:0,globalRank:0,
+        aeriusNumber:Infinity,aeriusParent:null};
+    });
+    players[wId].wins++;   players[wId].sets++;
+    players[lId].losses++; players[lId].sets++;
+    const wDelta = eloLookup[wId]?.[lId+'_'+(s.completed_at||s.date)+'_'+(s.round||'')] ?? null;
+    const lDelta = eloLookup[lId]?.[wId+'_'+(s.completed_at||s.date)+'_'+(s.round||'')] ?? null;
+    players[wId].history.push({res:'W',opp:lId,event:s.event,date:s.date,round:s.round||'',eloDelta:wDelta});
+    players[lId].history.push({res:'L',opp:wId,event:s.event,date:s.date,round:s.round||'',eloDelta:lDelta});
+    players[wId].abbeys.add(s.slug||s.event);
+    players[lId].abbeys.add(s.slug||s.event);
+    masterMatches.push({winner:wId,loser:lId,date:s.date,event:s.event,slug:s.slug||s.event,round:s.round||''});
+  });
+  allMatches = masterMatches;
+
+  // Store raw elo history for charting
+  Object.entries(data.elo || {}).forEach(([id, hist]) => {
+    if (players[id]) players[id].eloHistory = hist;
+  });
+
+  Object.entries(pIndex).forEach(([id,p]) => {
+    if (!players[id]) return;
+    players[id].elo         = Math.round(p.elo);
+    players[id].adjustedElo = Math.round(p.elo);
+    players[id].sixMonthGain = Math.round(p.six_month_gain || 0);
+  });
+
+  (data.sets || []).forEach(s => {
+    const wElo = s.winner_elo_before ?? 1500;
+    const lElo = s.loser_elo_before  ?? 1500;
+    const diff = lElo - wElo;
+    if (diff > 50)
+      upsets.push({w:s.winner_id, l:s.loser_id, diff:Math.round(diff), date:s.date, slug:s.slug||s.event});
+  });
+
+  playerNames = Object.keys(players);
+  playerNames.sort((a,b) => players[b].adjustedElo - players[a].adjustedElo);
+  // Assign ranks only to confirmed players (10+ sets) — matches the rankings page
+  let confirmedRank = 1;
+  playerNames.forEach(id => {
+    if (players[id].sets >= 10) {
+      players[id].globalRank = confirmedRank++;
+    } else {
+      players[id].globalRank = null; // provisional — no rank
+    }
+  });
+
+  const aId = playerNames.find(id => (idToMainTag[id]||'').toLowerCase()==='aerius');
+  if (aId && players[aId]) {
+    players[aId].aeriusNumber=0; players[aId].aeriusParent=null;
+    const winGraph={};
+    allMatches.forEach(m => { if(!winGraph[m.loser]) winGraph[m.loser]=new Set(); winGraph[m.loser].add(m.winner); });
+    const q=[aId];
+    while(q.length){const curr=q.shift(); const cn=players[curr].aeriusNumber;
+      if(winGraph[curr]) winGraph[curr].forEach(w=>{if(players[w]&&players[w].aeriusNumber>cn+1){players[w].aeriusNumber=cn+1;players[w].aeriusParent=curr;q.push(w);}});}
+  }
+
+  // Must use slug||event keys — same as what abbeys Set stores
+  const slugs = [...new Set((data.sets||[]).map(s => s.slug||s.event))];
+  playerNames.forEach(id => {
+    let cur=0,max=0;
+    slugs.forEach(ev=>{if(players[id].abbeys.has(ev)){cur++;max=Math.max(max,cur);}else cur=0;});
+    players[id].maxAbbeyStreak=max;
+  });
+
+  // Load placements — normalize keys by stripping event-name suffixes
+  // e.g. "melee-abbey-tavern-117-halloween-night" → "melee-abbey-tavern-117"
+  placements = {};
+  Object.entries(data.placements || {}).forEach(([slug, ps]) => {
+    const base = slug.match(/^(melee-abbey-tavern-\d+)/)?.[1] || slug;
+    placements[base] = ps;
+  });
+
+  // Build victory count + per-player placement history
+  victories = {};
+  playerPlacements = {};
+  // Build event name lookup from sets
+  slugToEventName = {};
+  allMatches.forEach(m => { slugToEventName[m.slug] = m.event; });
+
+  Object.entries(placements).forEach(([slug, ps]) => {
+    const eventName = slugToEventName[slug] || slug;
+    ps.forEach(entry => {
+      const pid = entry.player_id;
+      if (!pid || pid === 'unknown') return;
+      if (!playerPlacements[pid]) playerPlacements[pid] = [];
+      playerPlacements[pid].push({ placing: entry.placing, event: eventName, slug });
+    });
+    // victories: first place
+    if (ps[0] && ps[0].placing === 1) {
+      const id  = ps[0].player_id;
+      const tag = ps[0].player_tag;
+      if (!victories[id]) victories[id] = { id, tag, count: 0 };
+      victories[id].count++;
+    }
+  });
+  // Sort each player's placements best-first
+  Object.values(playerPlacements).forEach(arr => arr.sort((a,b) => a.placing - b.placing));
+
+  // Build event strength: sum of top 24 player ELOs per event slug
+  // Used for quality-weighted best wins
+  eventStrength = {};
+  const eventPlayers = {}; // slug → Set of player_ids
+  allMatches.forEach(m => {
+    if (!eventPlayers[m.slug]) eventPlayers[m.slug] = new Set();
+    eventPlayers[m.slug].add(m.winner);
+    eventPlayers[m.slug].add(m.loser);
+  });
+  Object.entries(eventPlayers).forEach(([slug, ids]) => {
+    const elos = [...ids]
+      .map(pid => players[pid]?.adjustedElo || 0)
+      .sort((a,b) => b - a)
+      .slice(0, 24);
+    eventStrength[slug] = elos.reduce((s, e) => s + e, 0);
+  });
+
+  document.getElementById('match-count-header').textContent = allMatches.length+' Sets | '+playerNames.length+' Players';
+  document.getElementById('last-updated').textContent = 'Latest: '+(data.last_date||'N/A');
+
+  // Populate event filter dropdown — newest first
+  const evtDropdown = document.getElementById('ranking-event-filter');
+  const currentVal = evtDropdown.value;
+  evtDropdown.innerHTML = '<option value="">All Events</option>';
+  const evtSlugs = [...new Set((data.sets||[]).map(s => s.slug||s.event))];
+  // Build slug→name map
+  const slugNameMap = {};
+  (data.sets||[]).forEach(s => { slugNameMap[s.slug||s.event] = s.event; });
+  // Sort newest first using set dates
+  const slugDates = {};
+  (data.sets||[]).forEach(s => { slugDates[s.slug||s.event] = s.date; });
+  evtSlugs.sort((a,b) => (slugDates[b]||'').localeCompare(slugDates[a]||''));
+  evtSlugs.forEach(slug => {
+    const opt = document.createElement('option');
+    opt.value = slug;
+    opt.textContent = slugNameMap[slug] || slug;
+    if (slug === currentVal) opt.selected = true;
+    evtDropdown.appendChild(opt);
+  });
+  setStatus('ok','Data Live');
+  renderRankings();
+  renderLeaderboards();
+  renderEvents();
+  handleUrlParams(false);
+}
+
+// ════════════════════════════════════════
+//  UI RENDERERS
+// ════════════════════════════════════════
+function renderRankings() {
+  const filter = document.getElementById('ranking-filter').value.toLowerCase();
+  const sortType = document.getElementById('ranking-sort').value;
+  const minElo = parseFloat(document.getElementById('ranking-min').value) || 0;
+  const maxElo = parseFloat(document.getElementById('ranking-max').value) || 10000;
+  const eventSlug = document.getElementById('ranking-event-filter').value;
+
+  const tbody = document.getElementById('rankings-body');
+
+  const passes = (id) => {
+    const p = players[id];
+    const name = (idToMainTag[id] || id).toLowerCase();
+    if (p.sets < 3) return false;
+    if (!name.includes(filter)) return false;
+    if (p.elo < minElo || p.elo > maxElo) return false;
+    if (eventSlug && !p.abbeys.has(eventSlug)) return false;
+    return true;
+  };
+
+  const sortFn = (a, b) => {
+    let pA = players[a], pB = players[b];
+    let dir = sortDesc ? -1 : 1;
+    if (sortType === 'elo') return (pA.adjustedElo - pB.adjustedElo) * dir;
+    if (sortType === 'winrate') return ((pA.wins/pA.sets) - (pB.wins/pB.sets)) * dir;
+    if (sortType === 'gain6m') return (pA.sixMonthGain - pB.sixMonthGain) * dir;
+    if (sortType === 'aerius') {
+      let diff = pA.aeriusNumber - pB.aeriusNumber;
+      if (diff === 0) return (pA.elo - pB.elo) * -1;
+      return diff * (sortDesc ? 1 : -1);
+    }
+    if (sortType === 'alpha') {
+      return (idToMainTag[a]||a).toLowerCase().localeCompare((idToMainTag[b]||b).toLowerCase()) * (sortDesc ? 1 : -1);
+    }
+    return 0;
+  };
+
+  const confirmed    = playerNames.filter(id => passes(id) && players[id].sets >= 10).sort(sortFn);
+  const provisional  = playerNames.filter(id => passes(id) && players[id].sets < 10).sort(sortFn);
+
+  const makeRow = (id, rank, isProvisional) => {
+    const p = players[id];
+    const name = idToMainTag[id] || id;
+    const wr = Math.round(p.wins/p.sets*100);
+
+    let recentHTML = '';
+    if (p.history.length > 0) {
+      const lastEventName = p.history[p.history.length - 1].event;
+      p.history.filter(h => h.event === lastEventName).forEach(h => {
+        const oppName = idToMainTag[h.opp] || h.opp;
+        const verb = h.res === 'W' ? 'Defeated' : 'Lost to';
+        recentHTML += `<div class="dot-wrap" data-tooltip="${verb} ${esc(oppName)}" data-player="${esc(oppName)}" onclick="goToProfile(this.dataset.player)">
+          <div class="form-dot ${h.res.toLowerCase()}"></div>
+        </div>`;
+      });
+    }
+
+    const anDisplay = p.aeriusNumber === Infinity ? '∞' : p.aeriusNumber;
+    const gainSign  = p.sixMonthGain > 0 ? '+' : '';
+    const gainColor = p.sixMonthGain > 0 ? 'var(--green)' : p.sixMonthGain < 0 ? 'var(--loss)' : 'var(--text-muted)';
+    const gainDisplay = p.sixMonthGain === 0 ? '—' : `${gainSign}${p.sixMonthGain}`;
+
+    const rankDisplay = isProvisional
+      ? `<span style="color:var(--text-muted)">?</span>`
+      : `<span style="color:var(--text-muted);font-weight:700">${rank}</span>`;
+    const eloDisplay = isProvisional
+      ? `<span style="font-family:'Barlow Condensed',sans-serif;font-weight:700;font-size:18px;color:var(--text-muted)">${p.adjustedElo}?</span>`
+      : `<span class="elo-val">${p.adjustedElo}</span>`;
+    const rowStyle = isProvisional ? 'opacity:0.6;' : '';
+
+    return `<tr style="${rowStyle}">
+      <td>${rankDisplay}</td>
+      <td class="player-name-cell" onclick="goToProfile('${esc(name)}')">${esc(name)}${isProvisional ? `<span style="font-size:10px;font-weight:700;color:var(--text-muted);margin-left:6px;vertical-align:middle;background:var(--surface2);padding:1px 5px;border-radius:3px;border:1px solid var(--border)">PROVISIONAL</span>` : ''}</td>
+      <td>${eloDisplay}</td>
+      <td class="an-val">${anDisplay}</td>
+      <td><span style="color:var(--green)">${p.wins}W</span> <span style="color:var(--loss)">${p.losses}L</span></td>
+      <td>${wr}%</td>
+      <td style="font-family:'Barlow Condensed',sans-serif;font-weight:700;font-size:15px;color:${gainColor}">${gainDisplay}</td>
+      <td><div class="form-dots">${recentHTML}</div></td>
+    </tr>`;
+  };
+
+  let rank = 1;
+  let rows = confirmed.map(id => makeRow(id, rank++, false));
+
+  if (provisional.length) {
+    rows.push(`<tr><td colspan="8" style="padding:10px 12px;background:var(--surface2);border-top:1px solid var(--border);border-bottom:1px solid var(--border);"><span style="font-family:'Barlow Condensed',sans-serif;font-weight:700;font-size:11px;text-transform:uppercase;color:var(--text-muted);letter-spacing:1px;">Provisional Rankings — fewer than 10 sets</span></td></tr>`);
+    rows = rows.concat(provisional.map(id => makeRow(id, null, true)));
+  }
+
+  tbody.innerHTML = rows.join('');
+}
+
+function lbCard(title, rows) {
+  return '<div><div class="section-title">'+title+'</div><div class="matchup-list">'+rows+'</div></div>';
+}
+
+function renderLeaderboards() {
+  var lb = document.getElementById('lb-content');
+  lb.innerHTML = '';
+
+  try {
+    const topVictories = Object.values(victories).sort((a,b) => b.count - a.count);
+    if (topVictories.length) {
+      const podium = [
+        { bg: 'linear-gradient(135deg,#b8860b,#e9bc4b,#b8860b)', border: '#e9bc4b', size: '22px', crown: '👑' },
+        { bg: 'linear-gradient(135deg,#666,#bbb,#666)',           border: '#aaa',    size: '18px', crown: '🥈' },
+        { bg: 'linear-gradient(135deg,#7c4a1e,#c97a3a,#7c4a1e)', border: '#c97a3a', size: '18px', crown: '🥉' },
+      ];
+      const rows = topVictories.map((v, i) => {
+        const label = esc(v.tag);
+        if (i < 3) {
+          const s = podium[i];
+          return `<div style="display:flex;align-items:center;gap:12px;padding:10px 14px;background:linear-gradient(90deg,rgba(233,188,75,0.06),transparent);border-bottom:1px solid #1e1e1e;">
+            <span style="font-size:${s.size};width:24px;text-align:center;flex-shrink:0">${s.crown}</span>
+            <span onclick="goToProfile('${label}')" class="player-name-cell" style="flex:1;font-size:17px">${label}</span>
+            <span style="font-family:'Barlow Condensed',sans-serif;font-weight:800;font-size:20px;background:${s.bg};-webkit-background-clip:text;-webkit-text-fill-color:transparent;background-clip:text;">${v.count}</span>
+          </div>`;
+        }
+        return `<div style="display:flex;align-items:center;gap:12px;padding:8px 14px;border-bottom:1px solid #1a1a1a;">
+          <span style="font-size:12px;color:var(--text-muted);width:24px;text-align:center;font-family:'Barlow Condensed',sans-serif;font-weight:700">${i+1}</span>
+          <span onclick="goToProfile('${label}')" class="player-name-cell" style="flex:1">${label}</span>
+          <span style="font-family:'Barlow Condensed',sans-serif;font-weight:700;font-size:16px;color:var(--yellow)">${v.count}</span>
+        </div>`;
+      }).join('');
+
+      lb.innerHTML += `<div style="grid-column:1/-1">
+        <div style="font-family:'Barlow Condensed',sans-serif;font-weight:800;font-size:20px;margin-bottom:12px;display:flex;align-items:center;gap:10px;">
+          🏆 Abbey Champions
+          <span style="flex:1;height:1px;background:var(--border);display:block"></span>
+        </div>
+        <div style="background:var(--surface);border:1px solid var(--border);border-top:2px solid var(--yellow);border-radius:var(--radius);overflow:hidden;">
+          <div style="padding:12px 14px 10px;background:linear-gradient(180deg,rgba(233,188,75,0.08),transparent);border-bottom:1px solid var(--border);display:flex;justify-content:space-between;align-items:center;">
+            <span style="font-size:10px;text-transform:uppercase;font-weight:700;color:var(--text-muted);letter-spacing:1px">Player</span>
+            <span style="font-size:10px;text-transform:uppercase;font-weight:700;color:var(--text-muted);letter-spacing:1px">Titles</span>
+          </div>
+          ${rows}
+        </div>
+      </div>`;
+    }
+  } catch(e){console.error('lb victories:',e);}
+
+  // ── Active Players (5+ abbeys in last 4 months) ──────────────────────────
+  try {
+    const cutoff = new Date();
+    cutoff.setDate(cutoff.getDate() - 120);
+    const cutoffStr = cutoff.toISOString().slice(0,10);
+
+    // Count abbeys per player within the window
+    const recentAbbeys = {}; // player_id → Set of slugs
+    allMatches.forEach(m => {
+      if (m.date >= cutoffStr) {
+        [m.winner, m.loser].forEach(pid => {
+          if (!recentAbbeys[pid]) recentAbbeys[pid] = new Set();
+          recentAbbeys[pid].add(m.slug);
+        });
+      }
+    });
+
+    const active = Object.entries(recentAbbeys)
+      .filter(([pid, slugs]) => slugs.size >= 5 && players[pid] && players[pid].sets >= 3)
+      .map(([pid, slugs]) => ({
+        id: pid,
+        tag: idToMainTag[pid] || pid,
+        abbeys: slugs.size,
+        elo: players[pid].adjustedElo,
+        rank: players[pid].globalRank,
+      }))
+      .sort((a,b) => b.elo - a.elo);
+
+    if (active.length) {
+      lb.innerHTML += `<div style="grid-column:1/-1">
+        <div style="font-family:'Barlow Condensed',sans-serif;font-weight:800;font-size:20px;margin-bottom:12px;display:flex;align-items:center;gap:10px;">
+          🔥 Active Players <span style="font-size:12px;font-weight:600;color:var(--text-muted);font-family:'Barlow',sans-serif">5+ events · last 4 months</span>
+          <span style="flex:1;height:1px;background:var(--border);display:block"></span>
+        </div>
+        <div style="background:var(--surface);border:1px solid var(--border);border-radius:var(--radius);overflow:hidden;">
+          <div style="display:grid;grid-template-columns:32px 1fr 60px 60px 60px;padding:8px 14px;background:var(--surface2);border-bottom:1px solid var(--border);">
+            <span style="font-size:10px;text-transform:uppercase;font-weight:700;color:var(--text-muted)"></span>
+            <span style="font-size:10px;text-transform:uppercase;font-weight:700;color:var(--text-muted)">Player</span>
+            <span style="font-size:10px;text-transform:uppercase;font-weight:700;color:var(--text-muted);text-align:center">ELO</span>
+            <span style="font-size:10px;text-transform:uppercase;font-weight:700;color:var(--text-muted);text-align:center">Rank</span>
+            <span style="font-size:10px;text-transform:uppercase;font-weight:700;color:var(--text-muted);text-align:center">Events</span>
+          </div>
+          ${active.map((v, i) => {
+            const label = esc(v.tag);
+            return `<div style="display:grid;grid-template-columns:32px 1fr 60px 60px 60px;align-items:center;padding:8px 14px;border-bottom:1px solid #1a1a1a;">
+              <span style="font-size:12px;color:var(--text-muted);font-family:'Barlow Condensed',sans-serif;font-weight:700">${i+1}</span>
+              <span onclick="goToProfile('${label}')" class="player-name-cell">${label}</span>
+              <span style="font-family:'Barlow Condensed',sans-serif;font-weight:700;font-size:15px;color:var(--yellow);text-align:center">${v.elo}</span>
+              <span style="font-size:13px;color:var(--text-muted);text-align:center">${v.rank ? '#'+v.rank : '—'}</span>
+              <span style="font-family:'Barlow Condensed',sans-serif;font-weight:700;font-size:15px;color:var(--green-light);text-align:center">${v.abbeys}</span>
+            </div>`;
+          }).join('')}
+        </div>
+      </div>`;
+    }
+  } catch(e){console.error('lb active:',e);}
+
+  try {
+    var top6m = playerNames.filter(function(id){return players[id] && players[id].sets >= 3;})
+      .sort(function(a,b){return players[b].sixMonthGain-players[a].sixMonthGain;}).slice(0,5);
+    lb.innerHTML += lbCard('📈 Most ELO Gained (6 Mo)', top6m.map(function(id){
+      var g=players[id].sixMonthGain, col=g>0?'var(--green)':'var(--loss)', label=esc(idToMainTag[id]||id);
+      return `<div class="matchup-row"><span onclick="goToProfile('${label}')" class="player-name-cell">${label}</span><span style="font-family:'Barlow Condensed',sans-serif;font-weight:700;color:${col}">${(g>0?'+':'')+g}</span></div>`;
+    }).join(''));
+  } catch(e){console.error('lb 6m:',e);}
+
+  try {
+    var topStr = playerNames.filter(function(id){return players[id]&&players[id].sets>=3;})
+      .map(function(id){var b=0,c=0; players[id].history.forEach(function(h){if(h.res==='W'){c++;b=Math.max(b,c);}else c=0;}); return {id:id,best:b};})
+      .sort(function(a,b){return b.best-a.best;}).slice(0,5);
+    lb.innerHTML += lbCard('🔥 Longest Win Streaks', topStr.map(function(x){
+      var label=esc(idToMainTag[x.id]||x.id);
+      return `<div class="matchup-row"><span onclick="goToProfile('${label}')" class="player-name-cell">${label}</span><span>${x.best}</span></div>`;
+    }).join(''));
+  } catch(e){console.error('lb streaks:',e);}
+
+  try {
+    var topAb = playerNames.filter(function(id){return players[id]&&players[id].sets>=3;})
+      .sort(function(a,b){return players[b].abbeys.size-players[a].abbeys.size;}).slice(0,5);
+    lb.innerHTML += lbCard('🗓️ Total Abbeys Attended', topAb.map(function(id){
+      var label=esc(idToMainTag[id]||id);
+      return `<div class="matchup-row"><span onclick="goToProfile('${label}')" class="player-name-cell">${label}</span><span>${players[id].abbeys.size}</span></div>`;
+    }).join(''));
+  } catch(e){console.error('lb abbeys:',e);}
+
+  try {
+    var topAs = playerNames.filter(function(id){return players[id]&&players[id].sets>=3;})
+      .sort(function(a,b){return players[b].maxAbbeyStreak-players[a].maxAbbeyStreak;}).slice(0,5);
+    lb.innerHTML += lbCard('🏃 Longest Attendance Streaks', topAs.map(function(id){
+      var label=esc(idToMainTag[id]||id);
+      return `<div class="matchup-row"><span onclick="goToProfile('${label}')" class="player-name-cell">${label}</span><span>${players[id].maxAbbeyStreak}</span></div>`;
+    }).join(''));
+  } catch(e){console.error('lb att:',e);}
+
+  try {
+    var topUp = upsets.filter(function(u){return players[u.w]&&players[u.l]&&players[u.w].abbeys.size>=5&&players[u.l].abbeys.size>=5;})
+      .sort(function(a,b){return b.diff-a.diff;}).slice(0,5);
+    lb.innerHTML += lbCard('⚡ Biggest Upsets', topUp.map(function(u){
+      var wl=esc(idToMainTag[u.w]||u.w), ll=esc(idToMainTag[u.l]||u.l);
+      return `<div class="matchup-row"><span><span onclick="goToProfile('${wl}')" class="player-name-cell">${wl}</span> <span style="color:var(--text-muted)">def.</span> <span onclick="goToProfile('${ll}')" class="player-name-cell">${ll}</span></span><span style="color:var(--yellow)">+${u.diff}</span></div>`;
+    }).join(''));
+  } catch(e){console.error('lb upsets:',e);}
+}
+
+function renderProfile() {
+  const n = document.getElementById('profile-search').value.trim();
+  const id = Object.keys(idToMainTag).find(key => idToMainTag[key] === n) || n;
+  const p = players[id];
+  if (!p) return;
+
+  const wr = Math.round(p.wins/p.sets*100);
+  let best=0, cur=0; p.history.forEach(h=>{if(h.res=='W'){cur++;best=Math.max(best,cur);}else cur=0;});
+  
+  let bestWins = []; let seenBW = new Set();
+  p.history
+    .filter(h => h.res === 'W' && players[h.opp] && players[h.opp].abbeys.size >= 3)
+    .sort((a,b) => players[b.opp].adjustedElo - players[a.opp].adjustedElo)
+    .forEach(h => { if (!seenBW.has(h.opp) && bestWins.length < 4) { seenBW.add(h.opp); bestWins.push(h); } });
+
+  let worstLosses = []; let seenWL = new Set();
+  p.history.filter(h => h.res === 'L' && players[h.opp].abbeys.size >= 3)
+           .sort((a,b) => players[a.opp].adjustedElo - players[b.opp].adjustedElo)
+           .forEach(h => { if (!seenWL.has(h.opp) && worstLosses.length < 4) { seenWL.add(h.opp); worstLosses.push(h); } });
+
+  let nemeses = Object.entries(p.history.reduce((acc, h) => { 
+    if(h.res=='L') acc[h.opp] = (acc[h.opp] || 0) + 1; 
+    return acc; 
+  }, {})).sort((a,b) => b[1] - a[1]).slice(0, 2);
+
+  const anDisplay = p.aeriusNumber === Infinity ? '∞' : p.aeriusNumber;
+
+  let pathHtml = '';
+  if (p.aeriusNumber > 0 && p.aeriusNumber !== Infinity) {
+    let pathArr = [];
+    let currNode = id;
+    while (currNode) {
+      pathArr.push(currNode);
+      currNode = players[currNode].aeriusParent;
+    }
+    let pathStr = pathArr.map(pid => `<span class="player-name-cell" onclick="goToProfile('${esc(idToMainTag[pid]||pid)}')">${esc(idToMainTag[pid]||pid)}</span>`).join(' <span style="color:var(--text-muted); margin:0 4px; font-size:12px;">def.</span> ');
+    pathHtml = `
+      <div style="background:var(--surface); border:1px solid var(--border); padding:14px 18px; border-radius:var(--radius); margin-bottom:24px;">
+        <div style="font-size:11px; text-transform:uppercase; color:var(--text-muted); font-weight:700; margin-bottom:8px;">Path to Aerius</div>
+        <div style="display:flex; align-items:center; flex-wrap:wrap; gap:4px; font-size:15px; font-weight:600;">${pathStr}</div>
+      </div>`;
+  }
+
+  // Top placements
+  const pls   = playerPlacements[id] || [];
+  const top5  = pls.slice(0, 5);
+  const placeLabel = pl => pl.placing === 1 ? '🥇' : pl.placing === 2 ? '🥈' : pl.placing === 3 ? '🥉' : `${pl.placing}th`;
+  const placeColor = pl => pl.placing === 1 ? 'var(--yellow)' : pl.placing <= 3 ? '#ccc' : 'var(--text-muted)';
+
+  const victoriesCount = victories[id]?.count || 0;
+
+  document.getElementById('profile-content').innerHTML = `
+
+    <!-- ── Header ── -->
+    <div style="margin-bottom:20px;">
+      <div style="display:flex;align-items:baseline;gap:14px;flex-wrap:wrap;margin-bottom:6px;">
+        <div style="font-family:'Barlow Condensed',sans-serif;font-weight:800;font-size:40px;line-height:1">${esc(idToMainTag[id]||id)}</div>
+        ${victoriesCount ? `<span style="font-family:'Barlow Condensed',sans-serif;font-weight:800;font-size:14px;padding:3px 10px;border-radius:4px;background:rgba(233,188,75,0.15);color:var(--yellow);border:1px solid rgba(233,188,75,0.3);">👑 ${victoriesCount}× Champion</span>` : ''}
+      </div>
+      <!-- Key stats strip -->
+      <div style="display:flex;gap:0;background:var(--surface);border:1px solid var(--border);border-radius:var(--radius);overflow:hidden;flex-wrap:wrap;">
+        <div style="padding:12px 20px;border-right:1px solid var(--border);flex:1;min-width:100px;">
+          <div style="font-size:10px;text-transform:uppercase;font-weight:700;color:var(--text-muted);margin-bottom:3px">ELO</div>
+          <div style="font-family:'Barlow Condensed',sans-serif;font-weight:800;font-size:24px;color:var(--yellow)">${p.adjustedElo}</div>
+          <div style="font-size:11px;color:var(--text-muted)">${p.globalRank ? `Rank #${p.globalRank} · top ${Math.ceil(p.globalRank / playerNames.filter(i=>players[i].sets>=10).length * 100)}%` : 'Provisional'}</div>
+        </div>
+        <div style="padding:12px 20px;border-right:1px solid var(--border);flex:1;min-width:100px;">
+          <div style="font-size:10px;text-transform:uppercase;font-weight:700;color:var(--text-muted);margin-bottom:3px">Record</div>
+          <div style="font-family:'Barlow Condensed',sans-serif;font-weight:800;font-size:24px;"><span style="color:var(--green)">${p.wins}W</span> <span style="color:var(--text-muted);font-size:16px">–</span> <span style="color:var(--loss)">${p.losses}L</span></div>
+          <div style="font-size:11px;color:var(--text-muted)">${wr}% win rate</div>
+        </div>
+        <div style="padding:12px 20px;border-right:1px solid var(--border);flex:1;min-width:100px;">
+          <div style="font-size:10px;text-transform:uppercase;font-weight:700;color:var(--text-muted);margin-bottom:3px">Abbeys</div>
+          <div style="font-family:'Barlow Condensed',sans-serif;font-weight:800;font-size:24px;">${p.abbeys.size}</div>
+          <div style="font-size:11px;color:var(--text-muted)">Best streak: ${p.maxAbbeyStreak}</div>
+        </div>
+        <div style="padding:12px 20px;border-right:1px solid var(--border);flex:1;min-width:100px;">
+          <div style="font-size:10px;text-transform:uppercase;font-weight:700;color:var(--text-muted);margin-bottom:3px">Win Streak</div>
+          <div style="font-family:'Barlow Condensed',sans-serif;font-weight:800;font-size:24px;">${best}</div>
+          <div style="font-size:11px;color:var(--text-muted)">longest</div>
+        </div>
+        <div style="padding:12px 20px;flex:1;min-width:100px;">
+          <div style="font-size:10px;text-transform:uppercase;font-weight:700;color:var(--text-muted);margin-bottom:3px">Aerius Number</div>
+          <div style="font-family:'Barlow Condensed',sans-serif;font-weight:800;font-size:24px;">${anDisplay}</div>
+          ${p.aeriusNumber > 0 && p.aeriusNumber !== Infinity ? `<div style="font-size:11px;color:var(--text-muted)">degrees from top</div>` : p.aeriusNumber === 0 ? `<div style="font-size:11px;color:var(--yellow)">Top player</div>` : `<div style="font-size:11px;color:var(--text-muted)">hasn't beaten Aerius chain</div>`}
+        </div>
+      </div>
+    </div>
+
+    ${pathHtml}
+
+    <!-- ── Main 3-col section ── -->
+    <div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:12px;margin-bottom:12px;">
+
+      <!-- Best Wins -->
+      <div class="stat-card" style="border-left-color:var(--green)">
+        <div class="stat-label" style="margin-bottom:12px">Best Wins</div>
+        ${bestWins.length ? bestWins.map(w => `
+          <div style="display:flex;align-items:center;justify-content:space-between;padding:7px 0;border-bottom:1px solid var(--surface2);">
+            <span class="player-name-cell" style="font-size:15px;" onclick="goToProfile('${esc(idToMainTag[w.opp]||w.opp)}')">${esc(idToMainTag[w.opp]||w.opp)}</span>
+            <span style="font-size:12px;color:var(--text-muted);flex-shrink:0;margin-left:8px">ELO ${players[w.opp].adjustedElo}</span>
+          </div>`).join('') : '<div style="font-size:13px;color:var(--text-muted);padding:6px 0">N/A</div>'}
+      </div>
+
+      <!-- Worst Losses -->
+      <div class="stat-card" style="border-left-color:var(--loss)">
+        <div class="stat-label" style="margin-bottom:12px">Worst Losses</div>
+        ${worstLosses.length ? worstLosses.map(l => `
+          <div style="display:flex;align-items:center;justify-content:space-between;padding:7px 0;border-bottom:1px solid var(--surface2);">
+            <span class="player-name-cell" style="font-size:15px;" onclick="goToProfile('${esc(idToMainTag[l.opp]||l.opp)}')">${esc(idToMainTag[l.opp]||l.opp)}</span>
+            <span style="font-size:12px;color:var(--text-muted);flex-shrink:0;margin-left:8px">ELO ${players[l.opp].adjustedElo}</span>
+          </div>`).join('') : '<div style="font-size:13px;color:var(--text-muted);padding:6px 0">N/A</div>'}
+      </div>
+
+      <!-- Nemeses -->
+      <div class="stat-card" style="border-left-color:var(--loss)">
+        <div class="stat-label" style="margin-bottom:12px">Nemeses</div>
+        ${nemeses.length ? nemeses.map(n => `
+          <div style="display:flex;align-items:center;justify-content:space-between;padding:7px 0;border-bottom:1px solid var(--surface2);">
+            <span class="player-name-cell" style="font-size:15px;" onclick="goToProfile('${esc(idToMainTag[n[0]]||n[0])}')">${esc(idToMainTag[n[0]]||n[0])}</span>
+            <span style="font-size:12px;color:var(--text-muted);flex-shrink:0;margin-left:8px">${n[1]} losses</span>
+          </div>`).join('') : '<div style="font-size:13px;color:var(--text-muted);padding:6px 0">None</div>'}
+      </div>
+
+    </div>
+
+    <!-- ── Best Results (only for players with 5+ tournament wins) ── -->
+    ${(() => {
+      const wins = (playerPlacements[id] || []).filter(pl => pl.placing === 1);
+      if (wins.length < 5) return '';
+      // Sort 1st place finishes by event strength, show top 5
+      const bestResults = wins
+        .sort((a,b) => (eventStrength[b.slug]||0) - (eventStrength[a.slug]||0))
+        .slice(0, 5);
+      return `<div class="stat-card" style="border-left-color:var(--yellow);margin-bottom:12px;">
+        <div class="stat-label" style="margin-bottom:12px">Best Results</div>
+        <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:8px;">
+          ${bestResults.map(r => `
+            <div style="display:flex;align-items:center;gap:10px;padding:8px 12px;background:var(--surface2);border-radius:4px;cursor:pointer;" onclick="switchTab('events');document.getElementById('events-filter').value='${esc(r.slug)}';filterEvents();">
+              <span style="font-family:'Barlow Condensed',sans-serif;font-weight:800;font-size:18px;color:var(--yellow);flex-shrink:0">🥇</span>
+              <div style="min-width:0;">
+                <div style="font-size:13px;font-weight:600;color:var(--text);white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${esc(r.event)}</div>
+              </div>
+            </div>`).join('')}
+        </div>
+      </div>`;
+    })()}
+
+    <!-- ── Top Placements (only if no Best Results section) ── -->
+    ${top5.length && (playerPlacements[id]||[]).filter(pl=>pl.placing===1).length < 5 ? `
+    <div class="stat-card yellow" style="margin-bottom:12px;">
+      <div class="stat-label" style="margin-bottom:12px">Top Placements</div>
+      <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(180px,1fr));gap:8px;">
+        ${top5.map(pl => `
+          <div style="display:flex;align-items:center;gap:10px;padding:8px 12px;background:var(--surface2);border-radius:4px;cursor:pointer;" onclick="switchTab('events');document.getElementById('events-filter').value='${esc(pl.slug)}';filterEvents();">
+            <span style="font-family:'Barlow Condensed',sans-serif;font-weight:800;font-size:18px;color:${placeColor(pl)};flex-shrink:0">${placeLabel(pl)}</span>
+            <span style="font-size:13px;font-weight:600;color:var(--text)">${esc(pl.event)}</span>
+          </div>`).join('')}
+      </div>
+    </div>` : ''}
+
+    <!-- ── ELO Chart + History ── -->
+    <div class="section-title" style="margin-top:8px">Match History</div>
+    ${renderEloChart(id)}
+    <div style="margin-bottom:12px">
+      <input type="text" id="hist-filter" placeholder="Search opponent or event..." oninput="filterHistory('${id}')" style="width:100%" autocomplete="off">
+    </div>
+    <div id="history-body">${renderHistory(p.history)}</div>
+  `;
+}
+
+function renderHistory(h) {
+  if (!h.length) return '<div style="color:var(--text-muted);padding:20px 0">No matches</div>';
+
+  // Group by event, preserving reverse-chronological order
+  const grouped = [];
+  const seen = new Map();
+  h.slice().reverse().forEach(m => {
+    if (!seen.has(m.event)) { seen.set(m.event, []); grouped.push(m.event); }
+    seen.get(m.event).push(m);
+  });
+
+  return grouped.map(eventName => {
+    const sets = seen.get(eventName);
+    const netElo = sets.reduce((sum, m) => sum + (m.eloDelta ?? 0), 0);
+    const netStr  = netElo > 0 ? '+' + netElo.toFixed(1) : netElo.toFixed(1);
+    const netCol  = netElo > 0 ? 'var(--green)' : netElo < 0 ? 'var(--loss)' : 'var(--text-muted)';
+    const date    = sets[0].date;
+    const clusterId = 'evt-' + eventName.replace(/[^a-zA-Z0-9]/g, '-');
+
+    const rows = sets.map(m => {
+      const d    = m.eloDelta;
+      const dStr = d == null ? '—' : (d > 0 ? '+' : '') + d.toFixed(1);
+      const dCol = d == null ? 'var(--text-muted)' : d > 0 ? 'var(--green)' : 'var(--loss)';
+      return `<div style="display:flex;align-items:center;gap:10px;padding:7px 14px;border-bottom:1px solid #1a1a1a;">
+        <span style="font-family:'Barlow Condensed',sans-serif;font-weight:800;font-size:14px;width:20px;color:${m.res==='W'?'var(--green)':'var(--loss)'}">${m.res}</span>
+        <span class="player-name-cell" style="flex:1;font-size:15px" onclick="goToProfile('${esc(idToMainTag[m.opp]||m.opp)}')">${esc(idToMainTag[m.opp]||m.opp)}</span>
+        <span style="font-family:'Barlow Condensed',sans-serif;font-weight:700;font-size:14px;color:${dCol};min-width:52px;text-align:right">${dStr}</span>
+      </div>`;
+    }).join('');
+
+    return `<div id="${clusterId}" style="background:var(--surface);border:1px solid var(--border);border-radius:var(--radius);margin-bottom:10px;overflow:hidden;transition:box-shadow 0.3s;">
+      <div style="display:flex;align-items:center;justify-content:space-between;padding:8px 14px;background:var(--surface2);border-bottom:1px solid var(--border);">
+        <span style="font-family:'Barlow Condensed',sans-serif;font-weight:800;font-size:15px">${esc(eventName)}</span>
+        <span style="display:flex;align-items:center;gap:12px;">
+          <span style="font-size:11px;color:var(--text-muted)">${date}</span>
+          <span style="font-family:'Barlow Condensed',sans-serif;font-weight:800;font-size:16px;color:${netCol}">${netStr}</span>
+        </span>
+      </div>
+      ${rows}
+    </div>`;
+  }).join('');
+}
+
+// ════════════════════════════════════════
+//  EVENTS TAB
+// ════════════════════════════════════════
+function renderEvents(filterSlug) {
+  const container = document.getElementById('events-content');
+  if (!container) return;
+
+  // Build event list keyed by slug, preserving event name + date
+  const evtMap = {};
+  allMatches.forEach(m => {
+    if (!evtMap[m.slug]) evtMap[m.slug] = { name: m.event, date: m.date, slug: m.slug, sets: 0 };
+    evtMap[m.slug].sets++;
+    if (m.date > evtMap[m.slug].date) evtMap[m.slug].date = m.date;
+  });
+
+  const allEvents = Object.values(evtMap).sort((a,b) => b.date.localeCompare(a.date));
+
+  // Populate dropdown on first render (when no filter is active)
+  const select = document.getElementById('events-filter');
+  if (select && select.options.length <= 1) {
+    allEvents.forEach(ev => {
+      const opt = document.createElement('option');
+      opt.value = ev.slug;
+      opt.textContent = ev.name;
+      select.appendChild(opt);
+    });
+  }
+
+  const events = filterSlug
+    ? allEvents.filter(ev => ev.slug === filterSlug)
+    : allEvents;
+
+  const medals = ['🥇','🥈','🥉','4️⃣','5️⃣','5️⃣','7️⃣','7️⃣'];
+
+  container.innerHTML = events.map(ev => {
+    const top8 = (placements[ev.slug] || []).slice(0, 8);
+    const winner = top8[0] || null;
+
+    // Upsets for this event from the global upsets list
+    const eventUpsets = upsets
+      .filter(u => u.slug === ev.slug)
+      .sort((a,b) => b.diff - a.diff)
+      .slice(0, 5);
+
+    const top8Html = top8.length
+      ? top8.map((p, i) => {
+          const label = esc(p.player_tag);
+          const record = (p.set_wins != null) ? `${p.set_wins}-${p.set_losses}` : '';
+          return `<div style="display:flex;align-items:center;gap:10px;padding:6px 0;border-bottom:1px solid #1a1a1a;">
+            <span style="font-size:15px;width:26px;text-align:center;flex-shrink:0">${medals[i]||''}</span>
+            <span class="player-name-cell" style="font-size:15px;flex:1" onclick="goToProfile('${label}')">${label}</span>
+            <span style="font-size:11px;color:var(--text-muted)">${record}</span>
+          </div>`;
+        }).join('')
+      : '<div style="color:var(--text-muted);font-size:13px;padding:8px 0">No placement data</div>';
+
+    const upsetHtml = eventUpsets.length
+      ? eventUpsets.map(u => {
+          const wl = esc(idToMainTag[u.w]||u.w), ll = esc(idToMainTag[u.l]||u.l);
+          return `<div style="display:flex;align-items:center;gap:8px;padding:6px 0;border-bottom:1px solid #1a1a1a;flex-wrap:wrap;">
+            <span class="player-name-cell" style="color:var(--green);font-size:14px" onclick="goToProfile('${wl}')">${wl}</span>
+            <span style="color:var(--text-muted);font-size:12px">def.</span>
+            <span class="player-name-cell" style="font-size:14px" onclick="goToProfile('${ll}')">${ll}</span>
+            <span style="margin-left:auto;font-family:'Barlow Condensed',sans-serif;font-weight:700;color:var(--yellow)">+${u.diff}</span>
+          </div>`;
+        }).join('')
+      : '<div style="color:var(--text-muted);font-size:13px;padding:8px 0">No notable upsets</div>';
+
+    return `<div style="background:var(--surface);border:1px solid var(--border);border-radius:var(--radius);margin-bottom:14px;overflow:hidden;">
+      <div style="display:flex;align-items:center;justify-content:space-between;padding:12px 16px;background:var(--surface2);border-bottom:1px solid var(--border);">
+        <div>
+          <div style="font-family:'Barlow Condensed',sans-serif;font-weight:800;font-size:20px">${esc(ev.name)}</div>
+          <div style="font-size:11px;color:var(--text-muted);margin-top:2px">${ev.date} · ${ev.sets} sets</div>
+        </div>
+        ${winner ? `<div style="text-align:right">
+          <div style="font-size:10px;text-transform:uppercase;color:var(--text-muted);font-weight:700;margin-bottom:2px">Winner</div>
+          <div class="player-name-cell" style="font-size:18px;color:var(--yellow)" onclick="goToProfile('${esc(winner.player_tag)}')">${esc(winner.player_tag)}</div>
+        </div>` : ''}
+      </div>
+      <div style="display:grid;grid-template-columns:1fr 1fr;">
+        <div style="padding:12px 16px;border-right:1px solid var(--border);">
+          <div style="font-size:10px;text-transform:uppercase;font-weight:700;color:var(--text-muted);margin-bottom:6px">Top 8</div>
+          ${top8Html}
+        </div>
+        <div style="padding:12px 16px;">
+          <div style="font-size:10px;text-transform:uppercase;font-weight:700;color:var(--text-muted);margin-bottom:6px">Biggest Upsets</div>
+          ${upsetHtml}
+        </div>
+      </div>
+    </div>`;
+  }).join('');
+}
+
+function filterEvents() {
+  const slug = document.getElementById('events-filter').value;
+  renderEvents(slug || null);
+}
+
+function showEloTip(el, eventName, elo, delta) {
+  let tip = document.getElementById('elo-chart-tip');
+  if (!tip) {
+    tip = document.createElement('div');
+    tip.id = 'elo-chart-tip';
+    tip.style.cssText = 'position:fixed;pointer-events:none;background:#2a2a2a;border:1px solid #444;border-radius:5px;padding:6px 10px;font-size:12px;font-family:Barlow,sans-serif;color:#f0f0f0;z-index:9999;white-space:nowrap;box-shadow:0 4px 12px rgba(0,0,0,0.5);display:none;';
+    document.body.appendChild(tip);
+  }
+  const dSign  = delta > 0 ? '+' : '';
+  const dColor = delta > 0 ? '#32b060' : delta < 0 ? '#e06060' : '#888';
+  tip.innerHTML = `
+    <span style="color:#888;font-size:11px;">${esc(eventName)}</span><br>
+    <span style="font-family:'Barlow Condensed',sans-serif;font-weight:800;font-size:16px;color:#e9bc4b;">${Math.round(elo)}</span>
+    <span style="font-family:'Barlow Condensed',sans-serif;font-weight:700;font-size:13px;color:${dColor};margin-left:6px;">${dSign}${Number(delta).toFixed(1)}</span>`;
+  tip.style.display = 'block';
+  const r = el.getBoundingClientRect();
+  tip.style.left = (r.left + r.width/2 - tip.offsetWidth/2) + 'px';
+  tip.style.top  = (r.top - tip.offsetHeight - 8) + 'px';
+}
+function hideEloTip() {
+  const tip = document.getElementById('elo-chart-tip');
+  if (tip) tip.style.display = 'none';
+}
+
+function scrollToEvent(clusterId) {
+  hideEloTip();
+  const el = document.getElementById(clusterId);
+  if (!el) return;
+  // Highlight the cluster
+  document.querySelectorAll('[id^="evt-"]').forEach(e => e.style.boxShadow = '');
+  el.style.boxShadow = '0 0 0 2px var(--yellow)';
+  el.scrollIntoView({ behavior: 'smooth', block: 'center' });
+  // Show "back to chart" button inside the cluster header if not already there
+  const existing = el.querySelector('.back-to-chart-btn');
+  if (!existing) {
+    const btn = document.createElement('button');
+    btn.className = 'back-to-chart-btn';
+    btn.textContent = '↑ Back to chart';
+    btn.style.cssText = 'font-family:"Barlow Condensed",sans-serif;font-weight:700;font-size:12px;background:transparent;border:1px solid var(--border);color:var(--text-muted);padding:3px 10px;border-radius:4px;cursor:pointer;margin-left:8px;';
+    btn.onmouseenter = () => btn.style.color = 'var(--text)';
+    btn.onmouseleave = () => btn.style.color = 'var(--text-muted)';
+    btn.onclick = (e) => {
+      e.stopPropagation();
+      backToChart(clusterId);
+    };
+    el.querySelector('div').appendChild(btn);
+  }
+}
+
+function backToChart(clusterId) {
+  const chart = document.getElementById('elo-chart-inner');
+  if (chart) chart.scrollIntoView({ behavior: 'smooth', block: 'center' });
+  // Remove highlight and button
+  const el = document.getElementById(clusterId);
+  if (el) {
+    el.style.boxShadow = '';
+    const btn = el.querySelector('.back-to-chart-btn');
+    if (btn) btn.remove();
+  }
+}
+
+function buildChart(points) {
+  if (points.length < 2) return '<div style="color:var(--text-muted);padding:20px;font-size:13px">Not enough data for this range</div>';
+
+  const W = 680, H = 160, PL = 48, PR = 24, PT = 16, PB = 28;
+  const IW = W - PL - PR, IH = H - PT - PB;
+
+  const elos = points.map(pt => pt.elo);
+  const minE = Math.min(...elos) - 20;
+  const maxE = Math.max(...elos) + 20;
+  const range = maxE - minE || 1;
+
+  const x = i => PL + (i / (points.length - 1)) * IW;
+  const y = e => PT + IH - ((e - minE) / range) * IH;
+
+  const yTicks = 4;
+  const yLabels = Array.from({length: yTicks+1}, (_,i) => {
+    const val = minE + (range / yTicks) * i;
+    return `<text x="${PL-6}" y="${(y(val)+4).toFixed(1)}" text-anchor="end" font-size="10" fill="#888">${Math.round(val)}</text>`;
+  }).join('');
+
+  const baselineLine = (minE < 1500 && maxE > 1500)
+    ? `<line x1="${PL}" y1="${y(1500).toFixed(1)}" x2="${PL+IW}" y2="${y(1500).toFixed(1)}" stroke="#333" stroke-width="1" stroke-dasharray="4,3"/>`
+    : '';
+
+  const dots = points.map((pt, i) => {
+    const cx = x(i).toFixed(1), cy = y(pt.elo).toFixed(1);
+    if (i === 0) return `<circle cx="${cx}" cy="${cy}" r="3" fill="#555"/>`;
+    const prevElo = points[i-1].elo;
+    const delta = pt.elo - prevElo;
+    const col = delta >= 0 ? '#298e4e' : '#b03232';
+    const tipEvent = pt.event.replace(/'/g, '&#39;');
+    const clusterId = 'evt-' + pt.event.replace(/[^a-zA-Z0-9]/g, '-');
+    return `<circle cx="${cx}" cy="${cy}" r="5" fill="${col}" opacity="0.9" style="cursor:pointer"
+      onmouseenter="showEloTip(this,'${tipEvent}',${pt.elo},${delta.toFixed(1)})"
+      onmouseleave="hideEloTip()"
+      onclick="scrollToEvent('${clusterId}')"/>`;
+  }).join('');
+
+  return `<svg viewBox="0 0 ${W} ${H}" width="100%" style="display:block;min-width:320px;overflow:visible;">
+    ${baselineLine}
+    <polyline points="${points.map((pt,i)=>`${x(i).toFixed(1)},${y(pt.elo).toFixed(1)}`).join(' ')}"
+      fill="none" stroke="#298e4e" stroke-width="2" stroke-linejoin="round"/>
+    ${yLabels}
+    ${dots}
+  </svg>`;
+}
+
+function switchChartRange(id, range) {
+  // Update button styles
+  document.querySelectorAll('.chart-range-btn').forEach(b => {
+    b.style.background = b.dataset.range === range ? 'var(--green)' : 'transparent';
+    b.style.color      = b.dataset.range === range ? '#fff' : 'var(--text-muted)';
+  });
+  const p = players[id];
+  if (!p || !p.eloHistory) return;
+  document.getElementById('elo-chart-inner').innerHTML = buildChart(getChartPoints(p.eloHistory, range));
+}
+
+function getChartPoints(hist, range) {
+  let filtered = hist;
+  if (range === '6m') {
+    const cutoff = new Date();
+    cutoff.setDate(cutoff.getDate() - 180);
+    const cutoffStr = cutoff.toISOString().slice(0,10);
+    filtered = hist.filter(h => h.date >= cutoffStr);
+  }
+  if (!filtered.length) return [];
+  const startElo = filtered[0].elo_before ?? 1500;
+  const seen = new Map();
+  filtered.forEach(h => seen.set(h.event, {elo: h.elo_after, event: h.event, date: h.date}));
+  const points = [{elo: startElo, event: 'Start', date: ''}];
+  seen.forEach(v => points.push(v));
+  return points;
+}
+
+function renderEloChart(id) {
+  const p = players[id];
+  if (!p || !p.eloHistory || p.eloHistory.length < 2) return '';
+
+  const btnStyle = (isActive, range) => `
+    class="chart-range-btn"
+    data-range="${range}"
+    onclick="switchChartRange('${id}','${range}')"
+    style="font-family:'Barlow Condensed',sans-serif;font-weight:700;font-size:12px;padding:4px 12px;border-radius:4px;border:1px solid var(--border);cursor:pointer;background:${isActive ? 'var(--green)' : 'transparent'};color:${isActive ? '#fff' : 'var(--text-muted)'};"`;
+
+  const initialPoints = getChartPoints(p.eloHistory, 'all');
+
+  return `
+    <div class="section-title" style="margin-top:28px;display:flex;align-items:center;justify-content:space-between;">
+      <span>ELO Over Time</span>
+      <div style="display:flex;gap:6px;">
+        <button ${btnStyle(true, 'all')}>Lifetime</button>
+        <button ${btnStyle(false, '6m')}>Last 6 Mo</button>
+      </div>
+    </div>
+    <div style="background:var(--surface);border:1px solid var(--border);border-radius:var(--radius);padding:14px 4px 8px;margin-bottom:24px;overflow-x:auto;">
+      <div id="elo-chart-inner">${buildChart(initialPoints)}</div>
+    </div>`;
+}
+
+function filterHistory(id) {
+  const f = document.getElementById('hist-filter').value.toLowerCase();
+  const p = players[id];
+  const filtered = f
+    ? p.history.filter(m => (idToMainTag[m.opp]||m.opp).toLowerCase().includes(f) || m.event.toLowerCase().includes(f))
+    : p.history;
+  document.getElementById('history-body').innerHTML = renderHistory(filtered);
+}
+
+function renderH2H() {
+  const n1 = document.getElementById('h2h-p1').value.trim();
+  const n2 = document.getElementById('h2h-p2').value.trim();
+  const id1 = Object.keys(idToMainTag).find(k => idToMainTag[k] === n1) || n1;
+  const id2 = Object.keys(idToMainTag).find(k => idToMainTag[k] === n2) || n2;
+  if (!players[id1] || !players[id2]) return;
+  const matches = allMatches.filter(m => (m.winner == id1 && m.loser == id2) || (m.winner == id2 && m.loser == id1));
+  const w1 = matches.filter(m => m.winner == id1).length, w2 = matches.length - w1;
+  document.getElementById('h2h-result').innerHTML = `
+    <div style="background:var(--surface); padding:20px; text-align:center; border-radius:var(--radius); margin-bottom:20px">
+      <h2><span class="player-name-cell" onclick="goToProfile('${esc(idToMainTag[id1]||id1)}')">${esc(idToMainTag[id1]||id1)}</span> <span style="color:var(--yellow)">${w1} - ${w2}</span> <span class="player-name-cell" onclick="goToProfile('${esc(idToMainTag[id2]||id2)}')">${esc(idToMainTag[id2]||id2)}</span></h2>
+    </div>
+    <table>${matches.reverse().map(m => `<tr><td><span class="player-name-cell" onclick="goToProfile('${esc(idToMainTag[m.winner]||m.winner)}')">${esc(idToMainTag[m.winner]||m.winner)}</span> def. <span class="player-name-cell" onclick="goToProfile('${esc(idToMainTag[m.loser]||m.loser)}')">${esc(idToMainTag[m.loser]||m.loser)}</span></td><td>${esc(m.event)}</td><td>${m.date}</td></tr>`).join('')}</table>`;
+}
+
+// ════════════════════════════════════════
+//  NAVIGATION & BROWSER HISTORY API
+// ════════════════════════════════════════
+
+// Update parent window URL bar (since we run inside an iframe)
+function pushUrl(url) {
+  history.pushState(null, '', url);
+  try {
+    if (window.parent && window.parent !== window) {
+      window.parent.history.replaceState(null, '', url);
+    }
+  } catch(e) { /* cross-origin guard */ }
+}
+
+function setPageTitle(title) {
+  document.title = title;
+  try {
+    if (window.parent && window.parent !== window) {
+      window.parent.document.title = title;
+    }
+  } catch(e) {}
+  // Also notify via postMessage for cases where direct access is blocked
+  window.parent.postMessage({ pageTitle: title }, '*');
+}
+
+function switchTab(tabId, push = true) {
+  document.querySelectorAll('.tab-btn, .tab-panel').forEach(el => el.classList.remove('active'));
+  const btn = document.querySelector(`[onclick="switchTab('${tabId}')"]`);
+  if (btn) btn.classList.add('active');
+  document.getElementById('tab-' + tabId).classList.add('active');
+  if (push) {
+    const url = new URL(window.location);
+    url.searchParams.set('tab', tabId);
+    url.searchParams.delete('profile');
+    pushUrl(url.toString());
+    setPageTitle('SFMelee Stats | Abbey Tavern');
+  }
+}
+
+function goToProfile(name, push = true) {
+  document.getElementById('profile-search').value = name;
+  document.querySelectorAll('.tab-btn, .tab-panel').forEach(el => el.classList.remove('active'));
+  const btn = document.querySelector(`[onclick="switchTab('player')"]`);
+  if (btn) btn.classList.add('active');
+  document.getElementById('tab-player').classList.add('active');
+  renderProfile();
+  if (push) {
+    const url = new URL(window.location);
+    url.searchParams.set('tab', 'player');
+    url.searchParams.set('profile', name);
+    pushUrl(url.toString());
+    setPageTitle(`${name} | SFMelee Stats`);
+  }
+}
+
+function handleUrlParams(push = true) {
+  const params = new URLSearchParams(window.location.search);
+  const tab    = params.get('tab') || 'rankings';
+  const profile = params.get('profile') || params.get('player');
+  if (profile) {
+    goToProfile(profile, push);
+  } else {
+    switchTab(tab, push);
+  }
+}
+
+window.addEventListener('popstate', () => {
+  if (allMatches.length > 0) handleUrlParams(false);
+});
+
+function copyProfileLink() {
+  const name = document.getElementById('profile-search').value;
+  const url  = window.location.origin + window.location.pathname
+             + '?tab=player&profile=' + encodeURIComponent(name);
+  navigator.clipboard.writeText(url);
+  alert('Link copied!');
+}
+
+function showAC(input, listId) {
+  const q = input.value.toLowerCase(), list = document.getElementById(listId);
+  if (!q) { list.style.display = 'none'; return; }
+  const matches = playerNames.map(id => idToMainTag[id] || id).filter(n => n.toLowerCase().includes(q)).slice(0, 8);
+  list.innerHTML = matches.map(n => `<div class="autocomplete-item" onmousedown="selectAC('${esc(n)}','${input.id}','${listId}')">${esc(n)}</div>`).join('');
+  list.style.display = 'block';
+}
+
+function selectAC(n, inputId, listId) { document.getElementById(inputId).value = n; document.getElementById(listId).style.display = 'none'; }
+function hideAC(listId) { setTimeout(() => document.getElementById(listId).style.display = 'none', 200); }
+function esc(s) { return (s || '').toString().replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;').replace(/'/g,'&#39;'); }
+
+window.addEventListener('DOMContentLoaded', loadAndParse);
+function notifyHeight(){var h=document.documentElement.scrollHeight||document.body.scrollHeight;window.parent.postMessage({iframeHeight:h},'*');}
+window.addEventListener('load',notifyHeight);
+if(window.ResizeObserver){new ResizeObserver(notifyHeight).observe(document.body);}
+</script>
+</body>
+</html>
