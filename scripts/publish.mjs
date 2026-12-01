@@ -1,5 +1,5 @@
 // Upload dist/abbey-data.json to the WordPress site through abbey-save.php,
-// the same endpoint the admin tool's "Commit to DB" button uses.
+// in server/abbey-save.php.
 // Needs ABBEY_SAVE_TOKEN; SITE_URL defaults to https://sfmelee.com.
 
 import { readFileSync } from 'node:fs';

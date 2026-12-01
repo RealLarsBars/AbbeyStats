@@ -1,5 +1,5 @@
 <?php
-// Receives the rebuilt abbey-data.json (from the GitHub job or the admin tool)
+// Receives the rebuilt abbey-data.json (from the weekly GitHub job)
 // and saves it to wp-content/uploads/abbey-data.json.
 //
 // Put this file in the top folder of the WordPress site, next to wp-config.php,

@@ -23,8 +23,6 @@ site/
   index.html    the public stats page (sfmelee.com/abbeydata)
 server/
   abbey-save.php  goes in the WordPress site's top folder; receives uploads
-admin/
-  admin.html    the old manual pull tool, kept until the automatic job replaces it
 ```
 
 `data/` is the source of truth. Ratings are never stored in it: they are
@@ -66,7 +64,7 @@ If a run fails, GitHub emails you.
 In the repo, go to **Settings → Secrets and variables → Actions** and add:
 
 - `STARTGG_TOKEN`: a start.gg API token (start.gg → profile → Developer Settings)
-- `ABBEY_SAVE_TOKEN`: the same token you type into the admin tool
+- `ABBEY_SAVE_TOKEN`: the password set on line 9 of `server/abbey-save.php`
 
 ### Adding an event by hand
 
@@ -79,13 +77,29 @@ those weeklies plus every special.
 
 Locally: `STARTGG_TOKEN=... node scripts/fetch.mjs abbey168` then `npm run build`.
 
-## Where things live on the website
+## Who counts
 
-The WordPress site serves the page and loads its data from
-`/wp-content/uploads/abbey-data.json`. The admin tool also talks to two PHP
-endpoints on the site, `/abbey-pull.php` (start.gg lookups) and
-`/abbey-save.php` (writes the JSON, needs the `X-Abbey-Token` header). `server/abbey-save.php` is a
-replacement for the save endpoint; set its token to match `ABBEY_SAVE_TOKEN`.
+Only players with a start.gg account count. An entry without one is matched to
+a linked player when its tag clearly matches exactly one of theirs (ignoring
+case, spaces and a sponsor prefix). Otherwise its sets are left out of every
+stat. To merge someone by hand, add `"their-id": "main-id"` to
+`data/aliases.json`.
+
+## Hosting
+
+- **GitHub Pages:** https://reallarsbars.github.io/AbbeyStats/ (deploys on every
+  push to main and after each weekly update).
+- **sfmelee.com (WordPress):** the weekly job uploads `abbey-data.json` through
+  `server/abbey-save.php` when the `ABBEY_SAVE_TOKEN` secret is set. The old
+  admin tool and `abbey-pull.php` are no longer needed and can be deleted from
+  the server.
+
+### Custom address (e.g. stats.sfmelee.com)
+
+1. Whoever manages sfmelee.com's DNS adds a **CNAME** record:
+   `stats` → `reallarsbars.github.io`
+2. In this repo: **Settings → Pages → Custom domain**, enter `stats.sfmelee.com`,
+   save, then tick **Enforce HTTPS** once it's offered (can take up to an hour).
 
 ## Status
 
