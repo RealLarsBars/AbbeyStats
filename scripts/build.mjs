@@ -9,6 +9,7 @@ const PROVISIONAL_RD = 110;     // same cut-off Lichess uses for the "?" mark
 const GAIN_WINDOW_DAYS = 180;
 const UPSET_MAX_PROB = 0.35;    // winner had at most this chance to win...
 const UPSET_MAX_RD = 150;       // ...and both ratings were reasonably settled
+const UPSET_GRACE_SETS = 15;    // ...and both had played this many sets before it
 
 const out = process.argv[2] || 'dist/abbey-data.json';
 const events = JSON.parse(readFileSync('data/events.json', 'utf8'));
@@ -101,7 +102,8 @@ for (const { slug, sets } of eventOrder) {
     const wB = running[s.winner_id], lB = running[s.loser_id];
     const wPre = pre[s.winner_id], lPre = pre[s.loser_id];
     const prob = winProbability(wPre, lPre);
-    const upset = prob <= UPSET_MAX_PROB && wPre.rd <= UPSET_MAX_RD && lPre.rd <= UPSET_MAX_RD;
+    const upset = prob <= UPSET_MAX_PROB && wPre.rd <= UPSET_MAX_RD && lPre.rd <= UPSET_MAX_RD
+      && stats[s.winner_id].sets >= UPSET_GRACE_SETS && stats[s.loser_id].sets >= UPSET_GRACE_SETS;
     const wD = gameDelta.get(s.winner_id + '|' + s.set_id), lD = gameDelta.get(s.loser_id + '|' + s.set_id);
     const entry = (before, d, oppBefore, oppId, oppTag, res) => ({
       date, completed_at: s.completed_at, event: ev.name, result: res,

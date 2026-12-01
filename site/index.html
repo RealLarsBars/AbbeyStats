@@ -349,9 +349,9 @@ function processJSON(data) {
     const lDelta = eloLookup[lId]?.[wId+'_'+(s.completed_at||s.date)+'_'+(s.round||'')] ?? null;
     // myChance: this player's chance to win going in (from the build, when present)
     const wp = s.winner_win_prob ?? null;
-    players[wId].history.push({res:'W',opp:lId,event:s.event,date:s.date,round:s.round||'',eloDelta:wDelta,
+    players[wId].history.push({res:'W',opp:lId,event:s.event,slug:s.slug||s.event,date:s.date,round:s.round||'',eloDelta:wDelta,
       oppEloThen:s.loser_elo_before ?? null, myChance:wp});
-    players[lId].history.push({res:'L',opp:wId,event:s.event,date:s.date,round:s.round||'',eloDelta:lDelta,
+    players[lId].history.push({res:'L',opp:wId,event:s.event,slug:s.slug||s.event,date:s.date,round:s.round||'',eloDelta:lDelta,
       oppEloThen:s.winner_elo_before ?? null, myChance:wp == null ? null : 1 - wp});
     players[wId].abbeys.add(s.slug||s.event);
     players[lId].abbeys.add(s.slug||s.event);
@@ -782,7 +782,8 @@ function renderProfile() {
   p.history.filter(h => h.res === 'L' && players[h.opp] && players[h.opp].abbeys.size >= 3)
            .sort((a,b) => chanceOf(b) - chanceOf(a))
            .forEach(h => { if (!seenWL.has(h.opp) && worstLosses.length < 4) { seenWL.add(h.opp); worstLosses.push(h); } });
-  const oddsLine = h => `<span style="font-size:12px;color:var(--text-muted);flex-shrink:0;margin-left:8px;text-align:right" title="${esc(h.event)} · ${h.date}">${h.oppEloThen != null ? Math.round(h.oppEloThen) + ' then · ' : ''}${h.myChance != null ? 'had ' + Math.round(h.myChance * 100) + '%' : ''}</span>`;
+  const eventLine = h => `<div style="font-size:11px;color:var(--text-muted);cursor:pointer" onclick="switchTab('events');document.getElementById('events-filter').value='${esc(h.slug||'')}';filterEvents();">${esc(h.event)}${h.round ? ' · ' + esc(h.round) : ''}</div>`;
+  const oddsLine = h => `<span style="font-size:12px;color:var(--text-muted);flex-shrink:0;margin-left:8px;text-align:right" >${h.oppEloThen != null ? Math.round(h.oppEloThen) + ' then · ' : ''}${h.myChance != null ? 'had ' + Math.round(h.myChance * 100) + '%' : ''}</span>`;
 
   let nemeses = Object.entries(p.history.reduce((acc, h) => { 
     if(h.res=='L') acc[h.opp] = (acc[h.opp] || 0) + 1; 
@@ -871,7 +872,10 @@ function renderProfile() {
         <div class="stat-label" style="margin-bottom:12px">Best Wins</div>
         ${bestWins.length ? bestWins.map(w => `
           <div style="display:flex;align-items:center;justify-content:space-between;padding:7px 0;border-bottom:1px solid var(--surface2);">
-            <span class="player-name-cell" style="font-size:15px;" onclick="goToProfile('${esc(idToMainTag[w.opp]||w.opp)}')">${esc(idToMainTag[w.opp]||w.opp)}</span>
+            <div style="min-width:0">
+              <span class="player-name-cell" style="font-size:15px;" onclick="goToProfile('${esc(idToMainTag[w.opp]||w.opp)}')">${esc(idToMainTag[w.opp]||w.opp)}</span>
+              ${eventLine(w)}
+            </div>
             ${oddsLine(w)}
           </div>`).join('') : '<div style="font-size:13px;color:var(--text-muted);padding:6px 0">N/A</div>'}
       </div>
@@ -881,7 +885,10 @@ function renderProfile() {
         <div class="stat-label" style="margin-bottom:12px">Worst Losses</div>
         ${worstLosses.length ? worstLosses.map(l => `
           <div style="display:flex;align-items:center;justify-content:space-between;padding:7px 0;border-bottom:1px solid var(--surface2);">
-            <span class="player-name-cell" style="font-size:15px;" onclick="goToProfile('${esc(idToMainTag[l.opp]||l.opp)}')">${esc(idToMainTag[l.opp]||l.opp)}</span>
+            <div style="min-width:0">
+              <span class="player-name-cell" style="font-size:15px;" onclick="goToProfile('${esc(idToMainTag[l.opp]||l.opp)}')">${esc(idToMainTag[l.opp]||l.opp)}</span>
+              ${eventLine(l)}
+            </div>
             ${oddsLine(l)}
           </div>`).join('') : '<div style="font-size:13px;color:var(--text-muted);padding:6px 0">N/A</div>'}
       </div>
