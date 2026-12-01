@@ -1,0 +1,9 @@
+{
+  "name": "abbey-stats",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "node scripts/build.mjs dist/abbey-data.json"
+  },
+  "engines": { "node": ">=18" }
+}
