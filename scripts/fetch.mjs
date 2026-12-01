@@ -4,6 +4,7 @@
 //   node scripts/fetch.mjs --range 1-167      weeklies abbey1 .. abbey167
 //   node scripts/fetch.mjs --extras           every tournament listed in data/extra-events.json
 //   node scripts/fetch.mjs abbey168 the-big-abbey-3   specific short slugs / tournament slugs
+//   node scripts/fetch.mjs abbey137/event/melee-singles-7-30-start   force one event
 //
 // A slug of the form abbeyN is a weekly (#N). Anything else is a special event
 // and is also remembered in data/extra-events.json so later backfills include it.
@@ -67,12 +68,15 @@ const SETS = `query($id: ID!, $page: Int!) {
   }
 }`;
 
-// The Melee singles event of a tournament: skip doubles, ladders, side events.
-function pickEvent(t) {
+// The event to count: the Melee event with the most entrants, leaving out
+// doubles/teams (those sets aren't 1v1). A specific event can be forced with
+// "slug/event/event-slug", e.g. abbey137/event/melee-singles-7-30-start.
+function pickEvent(t, forced) {
   const melee = (t.events || []).filter(e => e.videogame?.id === MELEE);
-  const singles = melee.filter(e => !/doubles|teams|ladder|redemption|amateur|crew|side|2v2/i.test(e.name));
-  const pool = singles.length ? singles : melee;
-  return pool.sort((a, b) => (b.numEntrants || 0) - (a.numEntrants || 0))[0];
+  if (forced) return melee.find(e => e.slug.endsWith('/event/' + forced));
+  return melee
+    .filter(e => !/doubles|teams|2v2/i.test(e.name))
+    .sort((a, b) => (b.numEntrants || 0) - (a.numEntrants || 0))[0];
 }
 
 // "2026-04-15T19:37:56" in the tournament's own time zone, matching the old data.
@@ -92,12 +96,15 @@ function playerId(entrant) {
 }
 
 // Returns 'added', 'missing' (no such tournament) or 'not-finished'.
-async function fetchOne(shortSlug) {
+async function fetchOne(arg) {
+  const [shortSlug, forced] = arg.split('/event/');
   const weekly = shortSlug.match(/^abbey(\d+)$/i);
   const { tournament: t } = await gql(TOURNAMENT, { slug: shortSlug });
   if (!t) { console.log(`${shortSlug}: no such tournament`); return 'missing'; }
-  const ev = pickEvent(t);
-  if (!ev) { console.log(`${shortSlug}: no Melee event`); return 'missing'; }
+  const ev = pickEvent(t, forced);
+  if (!ev) { console.log(`${shortSlug}: no Melee event${forced ? ' called ' + forced : ''}`); return 'missing'; }
+  const others = (t.events || []).filter(e => e.id !== ev.id).map(e => `${e.name} (${e.numEntrants ?? '?'})`);
+  console.log(`${shortSlug}: using "${ev.name}" (${ev.numEntrants} entrants)${others.length ? '; also had ' + others.join(', ') : ''}`);
   if (ev.state !== 'COMPLETED') { console.log(`${shortSlug}: ${ev.name} is ${ev.state}, skipping for now`); return 'not-finished'; }
 
   const rows = [];
@@ -152,7 +159,9 @@ if (args[0] === '--next') {
   for (const slug of [...extras]) await run(slug);
 } else {
   for (const raw of args.flatMap(a => a.split(/[\s,]+/)).filter(Boolean)) {
-    await run(raw.replace(/^https?:\/\/(www\.)?start\.gg\/(tournament\/)?/, '').split('/')[0]);
+    // Accept a short slug, "slug/event/x", or a full start.gg URL.
+    const m = raw.replace(/^https?:\/\/(www\.)?start\.gg\//, '').replace(/^tournament\//, '').match(/^([^/]+)(?:\/event\/([^/]+))?/);
+    await run(m[2] ? `${m[1]}/event/${m[2]}` : m[1]);
   }
 }
 
