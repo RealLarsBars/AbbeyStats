@@ -1505,180 +1505,163 @@ let cardInfo = null;   // filled in by renderProfile
 async function drawStatCard(info) {
   const { id, wr, bestWins, worstLosses = [], nemeses, avgPlacing, victoriesCount, top8s, pls } = info;
   const p = players[id], name = idToMainTag[id] || id;
-  const W = 1200, H = 675, PAD = 56;
-  const C = { bg: '#0d0d0d', panel: '#161616', panel2: '#1e1e1e', line: '#2a2a2a', text: '#f0f0f0',
-              muted: '#8a8a8a', green: '#298e4e', greenL: '#32b060', yellow: '#e9bc4b', red: '#c94040' };
+  const W = 1200, H = 675, PAD = 60;
+  const C = { line: 'rgba(255,255,255,0.10)', text: '#f4f4f4', muted: 'rgba(235,240,235,0.55)',
+              greenL: '#3fcf77', yellow: '#e9bc4b', red: '#e05555' };
   const COND = '"Barlow Condensed", sans-serif', BODY = '"Barlow", sans-serif';
+  const bgImg = new Image();
+  const bgLoaded = new Promise(r => { bgImg.onload = () => r(true); bgImg.onerror = () => r(false); });
+  bgImg.src = 'card-bg.png';
   try {
-    await Promise.all(['800 100px', '700 40px', '600 40px', 'italic 700 40px'].map(f => document.fonts.load(`${f} "Barlow Condensed"`))
-      .concat([document.fonts.load('600 20px "Barlow"'), document.fonts.load('500 20px "Barlow"')]));
+    await Promise.all(['800 100px', '700 40px', '600 40px'].map(f => document.fonts.load(`${f} "Barlow Condensed"`))
+      .concat([document.fonts.load('600 20px "Barlow"'), document.fonts.load('700 20px "Barlow"')]));
   } catch {}
+  const haveBg = await Promise.race([bgLoaded, new Promise(r => setTimeout(() => r(false), 4000))]);
 
   const cv = document.createElement('canvas');
   cv.width = W; cv.height = H;
   const x = cv.getContext('2d');
   const font = (w, size, fam = COND) => { x.font = `${w} ${size}px ${fam}`; };
   const text = (s, tx, ty, color, align = 'left') => { x.fillStyle = color; x.textAlign = align; x.fillText(s, tx, ty); };
+  const label = (s, tx, ty, color = C.muted, align = 'left') => {
+    font('700', 13, BODY); x.letterSpacing = '2.5px'; text(s, tx, ty, color, align); x.letterSpacing = '0px';
+  };
   const fit = (s, maxW, w, size, min, fam = COND) => {   // shrink until it fits, then add "…" if it still doesn't
     for (; size > min; size -= 2) { font(w, size, fam); if (x.measureText(s).width <= maxW) return s; }
     font(w, min, fam);
     while (s.length > 1 && x.measureText(s + '…').width > maxW) s = s.slice(0, -1);
     return x.measureText(s).width <= maxW ? s : s + '…';
   };
-  const rrect = (rx, ry, rw, rh, r) => { x.beginPath(); x.roundRect(rx, ry, rw, rh, r); };
 
-  // background: dark with a soft green glow and a diagonal stripe texture
-  x.fillStyle = C.bg; x.fillRect(0, 0, W, H);
-  let g = x.createRadialGradient(W * 0.85, -40, 20, W * 0.85, -40, 700);
-  g.addColorStop(0, 'rgba(41,142,78,0.28)'); g.addColorStop(1, 'rgba(41,142,78,0)');
+  // background: the Abbey pattern, darkened, with a vignette so text stays readable
+  x.fillStyle = '#07140c'; x.fillRect(0, 0, W, H);
+  if (haveBg) {
+    const s = Math.max(W / bgImg.width, H / bgImg.height);
+    x.drawImage(bgImg, (W - bgImg.width * s) / 2, (H - bgImg.height * s) / 2, bgImg.width * s, bgImg.height * s);
+  }
+  x.fillStyle = 'rgba(4,10,6,0.74)'; x.fillRect(0, 0, W, H);
+  let g = x.createLinearGradient(0, H * 0.55, 0, H);   // the pattern gets brighter at the bottom: calm it under the text
+  g.addColorStop(0, 'rgba(4,10,6,0)'); g.addColorStop(1, 'rgba(4,10,6,0.55)');
   x.fillStyle = g; x.fillRect(0, 0, W, H);
-  g = x.createRadialGradient(0, H, 10, 0, H, 520);
-  g.addColorStop(0, 'rgba(233,188,75,0.10)'); g.addColorStop(1, 'rgba(233,188,75,0)');
+  g = x.createRadialGradient(W / 2, H / 2, 200, W / 2, H / 2, 760);
+  g.addColorStop(0, 'rgba(0,0,0,0)'); g.addColorStop(1, 'rgba(0,0,0,0.55)');
   x.fillStyle = g; x.fillRect(0, 0, W, H);
-  x.save(); x.globalAlpha = 0.035; x.strokeStyle = '#fff'; x.lineWidth = 2;
-  for (let i = -H; i < W; i += 22) { x.beginPath(); x.moveTo(i, H); x.lineTo(i + H, 0); x.stroke(); }
-  x.restore();
-  x.fillStyle = C.yellow; x.fillRect(0, 0, W, 6);
-  x.fillStyle = C.green; x.fillRect(0, 6, 8, H - 6);
+  x.fillStyle = C.yellow; x.fillRect(0, 0, W, 5);
 
-  // header strip
-  font('800', 26); text('ABBEY', PAD, 58, C.text);
-  const aw = x.measureText('ABBEY ').width; text('STATS', PAD + aw, 58, C.yellow);
-  font('600', 18, BODY); text('as of ' + (lastDataDate || ''), W - PAD, 56, C.muted, 'right');
+  // top line: brand left, site + date right
+  font('800', 24); text('ABBEY', PAD, 52, C.text);
+  text('STATS', PAD + x.measureText('ABBEY ').width, 52, C.yellow);
+  font('600', 16, BODY);
+  text(`${location.host}${location.pathname.replace(/index\.html$/, '').replace(/\/$/, '')}  ·  ${lastDataDate || ''}`, W - PAD, 50, C.muted, 'right');
 
-  // name + rank line
-  const nm = fit(name, 760, '800', 104, 56);
-  text(nm, PAD - 4, 160, C.text);
-  let sub = p.globalRank
+  // name, rank
+  const nm = fit(name, 640, '800', 100, 56);
+  text(nm, PAD - 3, 150, C.text);
+  const rankTxt = p.globalRank
     ? `RANK #${p.globalRank} OF ${playerNames.filter(i => players[i].globalRank).length} ACTIVE PLAYERS`
     : p.provisional ? 'PROVISIONAL RATING' : 'INACTIVE';
-  font('700', 24); x.letterSpacing = '2px';
-  text(sub, PAD, 200, C.yellow);
-  let subW = x.measureText(sub).width + 18;
-  x.letterSpacing = '0px';
-  if (victoriesCount) {
-    const badge = `👑 ${victoriesCount}× CHAMPION`;
-    font('700', 22); const bw = x.measureText(badge).width + 24;
-    rrect(PAD + subW, 178, bw, 30, 6); x.fillStyle = 'rgba(233,188,75,0.16)'; x.fill();
-    x.strokeStyle = 'rgba(233,188,75,0.45)'; x.lineWidth = 1.5; x.stroke();
-    text(badge, PAD + subW + 12, 201, C.yellow);
-  }
+  font('700', 22); x.letterSpacing = '2px'; text(rankTxt, PAD, 188, C.yellow);
+  const rankW = x.measureText(rankTxt).width; x.letterSpacing = '0px';
+  if (victoriesCount) { font('700', 22); text(`·  👑 ${victoriesCount}× CHAMPION`, PAD + rankW + 22, 188, C.yellow); }
 
-  // path to Aerius, top right next to the name
+  // path to Aerius, right side across from the name
   if (p.aeriusNumber > 0 && p.aeriusNumber !== Infinity) {
     const chain = [];
     for (let cur = id; cur; cur = players[cur].aeriusParent) chain.push(idToMainTag[cur] || cur);
-    font('800', 104); const nameEnd = PAD + x.measureText(nm).width + 48;
-    const right = W - PAD, avail = right - Math.max(nameEnd, 600);
-    let size = 28, widths;
+    font('800', 100); const nameEnd = PAD + x.measureText(nm).width + 56;
+    const right = W - PAD, avail = right - Math.max(nameEnd, 640);
+    let size = 26, m;
     const measure = () => {
       font('700', size); const nw = chain.map(t => x.measureText(t).width);
-      font('600', Math.round(size * 0.6), BODY); const dw = x.measureText(' def. ').width;
-      return { nw, dw, total: nw.reduce((a, b) => a + b, 0) + dw * (chain.length - 1) };
+      font('600', 13, BODY); const aw = x.measureText('  ›  ').width;
+      return { nw, aw, total: nw.reduce((a, b) => a + b, 0) + aw * (chain.length - 1) };
     };
-    for (widths = measure(); widths.total > avail && size > 15; size -= 1) widths = measure();
-    if (widths.total <= avail) {
-      font('700', 13, BODY); x.letterSpacing = '2px';
-      text(`PATH TO AERIUS · ${p.aeriusNumber} STEP${p.aeriusNumber > 1 ? 'S' : ''}`, right, 112, C.muted, 'right');
-      x.letterSpacing = '0px';
-      let px = right - widths.total;
+    for (m = measure(); m.total > avail && size > 15; size -= 1) m = measure();
+    if (m.total <= avail) {
+      label(`PATH TO AERIUS · ${p.aeriusNumber}`, right, 112, C.muted, 'right');
+      let px = right - m.total;
       chain.forEach((t, i) => {
-        font('700', size); text(t, px, 150, i === chain.length - 1 ? C.yellow : C.text); px += widths.nw[i];
-        if (i < chain.length - 1) { font('600', Math.round(size * 0.6), BODY); text(' def. ', px, 148, C.muted); px += widths.dw; }
+        font('700', size); text(t, px, 148, i === chain.length - 1 ? C.yellow : C.text); px += m.nw[i];
+        if (i < chain.length - 1) { font('600', 13, BODY); text('  ›  ', px, 145, C.muted); px += m.aw; }
       });
     }
   }
 
-  // rating block
-  font('700', 18, BODY); x.letterSpacing = '3px'; text('RATING', PAD, 262, C.muted); x.letterSpacing = '0px';
-  font('800', 132); text(String(p.adjustedElo) + (p.provisional ? '?' : ''), PAD - 4, 380, p.provisional ? C.muted : C.yellow);
-  const eloW = x.measureText(String(p.adjustedElo) + (p.provisional ? '?' : '')).width;
+  // rating
+  const eloStr = String(p.adjustedElo) + (p.provisional ? '?' : '');
+  label('RATING', PAD, 250);
+  font('800', 124); text(eloStr, PAD - 4, 360, p.provisional ? C.muted : C.yellow);
+  const eloW = x.measureText(eloStr).width;
   const gain = p.sixMonthGain || 0;
   font('700', 30);
-  text((gain > 0 ? '▲ +' : gain < 0 ? '▼ ' : '') + (gain || '±0'), PAD + eloW + 18, 340, gain > 0 ? C.greenL : gain < 0 ? C.red : C.muted);
-  font('600', 16, BODY); text('last 6 months', PAD + eloW + 18, 366, C.muted);
+  text((gain > 0 ? '▲ +' : gain < 0 ? '▼ ' : '') + (gain || '±0'), PAD + eloW + 20, 322, gain > 0 ? C.greenL : gain < 0 ? C.red : C.muted);
+  font('600', 15, BODY); text('last 6 months', PAD + eloW + 20, 346, C.muted);
 
-  // rating chart, right side
-  // Leave out the first few nights while the rating was still settling.
+  // rating history, from when the rating settled
   const from = data_settledFrom[id];
   const hist = (p.eloHistory || []).filter(h => !from || h.date >= from).map(h => h.elo_after).filter(v => v != null);
-  const cx0 = 560, cy0 = 232, cw = W - PAD - cx0, ch = 156;
-  rrect(cx0, cy0, cw, ch, 10); x.fillStyle = 'rgba(22,22,22,0.85)'; x.fill();
-  x.strokeStyle = C.line; x.lineWidth = 1; x.stroke();
+  const cx0 = 540, cy0 = 238, cw = W - PAD - cx0, ch = 132;
   if (hist.length >= 2) {
-    const series = hist;
-    const lo = Math.min(...series), hi = Math.max(...series), span = Math.max(40, hi - lo);
-    const ix = 18, iy = 30, iw = cw - 36, ih = ch - 48;
-    const px = i => cx0 + ix + (i / (series.length - 1)) * iw;
+    const lo = Math.min(...hist), hi = Math.max(...hist), span = Math.max(40, hi - lo);
+    const iy = 26, ih = ch - 30;
+    const px = i => cx0 + (i / (hist.length - 1)) * cw;
     const py = v => cy0 + iy + ih - ((v - lo) / span) * ih;
-    x.beginPath(); series.forEach((v, i) => i ? x.lineTo(px(i), py(v)) : x.moveTo(px(i), py(v)));
-    const line = new Path2D(); series.forEach((v, i) => i ? line.lineTo(px(i), py(v)) : line.moveTo(px(i), py(v)));
-    x.lineTo(px(series.length - 1), cy0 + iy + ih); x.lineTo(px(0), cy0 + iy + ih); x.closePath();
-    g = x.createLinearGradient(0, cy0 + iy, 0, cy0 + iy + ih);
-    g.addColorStop(0, 'rgba(50,176,96,0.35)'); g.addColorStop(1, 'rgba(50,176,96,0)');
-    x.fillStyle = g; x.fill();
+    const line = new Path2D(); hist.forEach((v, i) => i ? line.lineTo(px(i), py(v)) : line.moveTo(px(i), py(v)));
+    const area = new Path2D(line); area.lineTo(px(hist.length - 1), cy0 + ch); area.lineTo(px(0), cy0 + ch); area.closePath();
+    g = x.createLinearGradient(0, cy0 + iy, 0, cy0 + ch);
+    g.addColorStop(0, 'rgba(63,207,119,0.30)'); g.addColorStop(1, 'rgba(63,207,119,0)');
+    x.fillStyle = g; x.fill(area);
     x.strokeStyle = C.greenL; x.lineWidth = 3; x.lineJoin = 'round'; x.stroke(line);
-    const pk = series.indexOf(hi);
+    const pk = hist.indexOf(hi);
     x.fillStyle = C.yellow; x.beginPath(); x.arc(px(pk), py(hi), 5, 0, 7); x.fill();
-    x.fillStyle = '#fff'; x.beginPath(); x.arc(px(series.length - 1), py(series.at(-1)), 5, 0, 7); x.fill();
-    font('700', 15, BODY); x.letterSpacing = '2px'; text('RATING HISTORY', cx0 + 18, cy0 + 22, C.muted); x.letterSpacing = '0px';
-    font('700', 18); text(`PEAK ${Math.round(hi)}`, cx0 + cw - 18, cy0 + 22, C.yellow, 'right');
+    x.fillStyle = '#fff'; x.beginPath(); x.arc(px(hist.length - 1), py(hist.at(-1)), 5, 0, 7); x.fill();
+    label('RATING HISTORY', cx0, cy0 + 4);
+    font('700', 18); text(`PEAK ${Math.round(hi)}`, cx0 + cw, cy0 + 4, C.yellow, 'right');
   }
 
-  // stat tiles
+  // stats: one clean row, no boxes
   const best1 = pls.length ? Math.min(...pls.map(q => q.placing)) : null;
   const ord = n => n + (n % 100 >= 11 && n % 100 <= 13 ? 'th' : ['th', 'st', 'nd', 'rd'][n % 10] || 'th');
   const nem = nemeses[0];
-  const tiles = [
-    ['RECORD', `${p.wins}–${p.losses}`, `${wr}% win rate`],
-    ['ABBEYS', String(p.abbeys.size), `best run: ${p.maxAbbeyStreak} in a row`],
-    ['BEST FINISH', best1 ? ord(best1) : '—', victoriesCount ? `${victoriesCount} win${victoriesCount > 1 ? 's' : ''} · ${top8s} top 8s` : `${top8s} top 8${top8s === 1 ? '' : 's'}`],
-    ['AVG PLACING', avgPlacing ? avgPlacing.toFixed(1) : '—', p.aeriusNumber === Infinity ? 'no Aerius number' : `Aerius number ${p.aeriusNumber}`],
+  const stats = [
+    ['RECORD', null, `${wr}% win rate`],
+    ['ABBEYS', String(p.abbeys.size), `${p.maxAbbeyStreak} in a row best`],
+    ['BEST FINISH', best1 ? ord(best1) : '—', avgPlacing ? `avg ${avgPlacing.toFixed(1)} · ${top8s} top 8s` : `${top8s} top 8s`],
     ['NEMESIS', nem ? (idToMainTag[nem[0]] || nem[0]) : '—', nem ? `${nem[1]} losses` : 'none yet'],
   ];
-  const ty = 410, th = 100, gap = 14, tw = (W - 2 * PAD - gap * (tiles.length - 1)) / tiles.length;
-  tiles.forEach(([label, val, foot], i) => {
-    const tx = PAD + i * (tw + gap);
-    rrect(tx, ty, tw, th, 10); x.fillStyle = C.panel; x.fill(); x.strokeStyle = C.line; x.lineWidth = 1; x.stroke();
-    x.fillStyle = i === 0 ? C.green : i === 4 ? C.red : C.yellow; x.fillRect(tx, ty + 14, 3, th - 28);
-    font('700', 13, BODY); x.letterSpacing = '2px'; text(label, tx + 18, ty + 28, C.muted); x.letterSpacing = '0px';
-    font('800', 40);
+  const sy = 398, colW = (W - 2 * PAD) / stats.length;
+  x.fillStyle = C.line; x.fillRect(PAD, sy, W - 2 * PAD, 1);
+  stats.forEach(([lab, val, foot], i) => {
+    const sx = PAD + i * colW + (i ? 24 : 0);
+    if (i) { x.fillStyle = C.line; x.fillRect(PAD + i * colW, sy + 22, 1, 76); }
+    label(lab, sx, sy + 34, i === 3 ? C.red : C.muted);
+    font('800', 42);
     if (i === 0) {
-      const [w_, l_] = val.split('–');
-      text(w_, tx + 18, ty + 70, C.greenL); const ww = x.measureText(w_).width;
-      text('–', tx + 22 + ww, ty + 70, C.muted); const dw = x.measureText('–').width;
-      text(l_, tx + 26 + ww + dw, ty + 70, C.red);
-    } else text(i === 4 ? fit(val, tw - 36, '800', 40, 22) : val, tx + 18, ty + 70, C.text);
-    text(fit(foot, tw - 36, '600', 14, 11, BODY), tx + 18, ty + 90, C.muted);
+      const w_ = String(p.wins), l_ = String(p.losses);
+      text(w_, sx, sy + 80, C.greenL); let ox = sx + x.measureText(w_).width + 6;
+      text('–', ox, sy + 80, C.muted); ox += x.measureText('–').width + 6;
+      text(l_, ox, sy + 80, C.red);
+    } else text(i === 3 ? fit(val, colW - 40, '800', 42, 22) : val, sx, sy + 80, C.text);
+    font('600', 15, BODY); text(foot, sx, sy + 102, C.muted);
   });
+  x.fillStyle = C.line; x.fillRect(PAD, sy + 124, W - 2 * PAD, 1);
 
-  // best wins and worst losses: one row each, up to 3 opponents with the odds at the time
-  const chipRow = (label, color, list, ry) => {
-    font('700', 13, BODY); x.letterSpacing = '2px'; text(label, PAD, ry + 22, color); x.letterSpacing = '0px';
-    font('600', 12, BODY); text('chance they had', PAD, ry + 38, C.muted);
-    let bx = PAD + 170;
-    if (!list.length) { font('600', 20, BODY); text('—', bx, ry + 32, C.muted); return; }
-    list.slice(0, 3).forEach(h => {
+  // best wins | worst losses, as two short lists
+  const list = (lab, color, items, lx, lw) => {
+    label(lab, lx, 560, color);
+    font('600', 12, BODY); text('win chance', lx + lw, 560, C.muted, 'right');
+    if (!items.length) { font('600', 20, BODY); text('—', lx, 592, C.muted); return; }
+    items.slice(0, 3).forEach((h, i) => {
+      const yy = 592 + i * 28;
+      if (i) { x.fillStyle = 'rgba(255,255,255,0.06)'; x.fillRect(lx, yy - 21, lw, 1); }
       const pct = h.myChance != null ? `${Math.round(h.myChance * 100)}%` : '';
-      const o = fit(idToMainTag[h.opp] || h.opp, 220, '700', 26, 16);
-      const owid = x.measureText(o).width;
-      font('700', 18); const pw = x.measureText(pct).width;
-      const chipW = owid + pw + 40;
-      rrect(bx, ry, chipW, 44, 8); x.fillStyle = C.panel2; x.fill();
-      x.fillStyle = color; x.fillRect(bx, ry + 10, 3, 24);
-      font('700', 26); text(o, bx + 14, ry + 31, C.text);
-      font('700', 18); text(pct, bx + 26 + owid, ry + 30, color);
-      bx += chipW + 10;
+      text(fit(idToMainTag[h.opp] || h.opp, lw - 70, '700', 23, 15), lx, yy, C.text);
+      font('700', 19); text(pct, lx + lw, yy, color, 'right');
     });
   };
-  chipRow('BEST WINS', C.greenL, bestWins, 526);
-  chipRow('WORST LOSSES', C.red, worstLosses, 578);
-
-  // footer
-  x.fillStyle = C.line; x.fillRect(PAD, 634, W - 2 * PAD, 1);
-  font('600', 16, BODY);
-  text(`${p.sets} sets · Abbey Tavern weeklies, Big Abbeys & Major Warmups`, PAD, 658, C.muted);
-  text(location.host + location.pathname.replace(/index\.html$/, ''), W - PAD, 658, C.yellow, 'right');
+  const half = (W - 2 * PAD - 60) / 2;
+  list('BEST WINS', C.greenL, bestWins, PAD, half);
+  list('WORST LOSSES', C.red, worstLosses, PAD + half + 60, half);
   return cv;
 }
 

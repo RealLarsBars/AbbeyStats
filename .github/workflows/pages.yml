@@ -30,7 +30,7 @@ jobs:
       - run: node scripts/build.mjs dist/abbey-data.json
       - run: |
           mkdir -p _site
-          cp site/index.html _site/index.html
+          cp -r site/. _site/
           cp dist/abbey-data.json _site/abbey-data.json
       - uses: actions/upload-pages-artifact@v3
         with:
