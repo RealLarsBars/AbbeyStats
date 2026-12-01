@@ -18,6 +18,8 @@ scripts/
 .github/workflows/update.yml   runs fetch, build and publish every Wednesday at 2 AM Pacific
 site/
   index.html    the public stats page (sfmelee.com/abbeydata)
+server/
+  abbey-save.php  goes in the WordPress site's top folder; receives uploads
 admin/
   admin.html    the old manual pull tool, kept until the automatic job replaces it
 ```
@@ -79,8 +81,8 @@ Locally: `STARTGG_TOKEN=... node scripts/fetch.mjs abbey168` then `npm run build
 The WordPress site serves the page and loads its data from
 `/wp-content/uploads/abbey-data.json`. The admin tool also talks to two PHP
 endpoints on the site, `/abbey-pull.php` (start.gg lookups) and
-`/abbey-save.php` (writes the JSON, needs the `X-Abbey-Token` header). Those PHP
-files are not in this repo yet.
+`/abbey-save.php` (writes the JSON, needs the `X-Abbey-Token` header). `server/abbey-save.php` is a
+replacement for the save endpoint; set its token to match `ABBEY_SAVE_TOKEN`.
 
 ## Status
 
