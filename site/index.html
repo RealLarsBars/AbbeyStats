@@ -96,6 +96,15 @@ input[type="text"], input[type="number"], select { background: var(--surface2); 
 .stat-list-item { display:flex; justify-content:space-between; align-items:center; padding: 6px 0; border-bottom: 1px solid var(--surface2); }
 .stat-list-item:last-child { border-bottom: none; padding-bottom: 0; }
 
+/* ── PHONES: keep the rankings table to the columns that fit ── */
+@media (max-width: 640px) {
+  #rankings-table th:nth-child(4), #rankings-table td:nth-child(4),
+  #rankings-table th:nth-child(6), #rankings-table td:nth-child(6),
+  #rankings-table th:nth-child(8), #rankings-table td:nth-child(8) { display: none; }
+  #rankings-table td, #rankings-table th { padding-left: 6px; padding-right: 6px; }
+  .page-header-inner { padding: 0 16px; }
+}
+
 /* ── HEADER ── */
 .page-header { background: var(--surface); border-bottom: 2px solid var(--yellow); }
 .page-header-inner { max-width: 1080px; margin: 0 auto; padding: 0 1.5rem; height: 56px; display: flex; align-items: center; justify-content: space-between; gap: 1rem; }
@@ -145,6 +154,10 @@ input[type="text"], input[type="number"], select { background: var(--surface2); 
         <option value="">All Events</option>
       </select>
 
+      <label style="display:flex;align-items:center;gap:6px;font-size:13px;color:var(--text-muted);cursor:pointer;white-space:nowrap" title="Played in the last 6 months">
+        <input type="checkbox" id="ranking-active" checked onchange="renderRankings()" style="accent-color:var(--green)"> Active only
+      </label>
+
       <select id="ranking-sort" onchange="renderRankings()" style="margin-left:auto;">
         <option value="elo">Sort by ELO</option>
         <option value="winrate">Sort by Win Rate</option>
@@ -177,6 +190,7 @@ input[type="text"], input[type="number"], select { background: var(--surface2); 
       <button class="btn" onclick="renderH2H()">Search</button>
     </div>
     <div id="h2h-result"></div>
+    <div id="h2h-common"></div>
   </div>
 
   <div class="tab-panel" id="tab-player">
@@ -257,7 +271,49 @@ function upsetPct(p) {
   return (pct < 1 ? '<1' : Math.round(pct)) + '% chance';
 }
 
+// Data format 2 is compact: sets are arrays and per-player rating history is
+// left out. Rebuild the long form the rest of the page uses.
+function expandData(data) {
+  if (data.format !== 2) return data;
+  const ev = Object.fromEntries((data.events || []).map(e => [e.slug, e]));
+  const tag = id => data.players[id]?.tag || id;
+  const elo = {};
+  const sets = data.sets.map(([id, slug, t, round, w, l, wb, lb, wd, ld, p, u]) => {
+    const e = ev[slug] || { name: slug, number: 0 };
+    const s = { set_id: id, event: e.name, slug, tournament_number: e.number || 0,
+      date: t.slice(0, 10), completed_at: t, round: round || '',
+      winner_id: w, winner_tag: tag(w), loser_id: l, loser_tag: tag(l),
+      winner_elo_before: wb, loser_elo_before: lb, winner_win_prob: p, upset: !!u };
+    const add = (me, opp, before, d, oppBefore, res) => (elo[me] ??= []).push({
+      date: s.date, completed_at: t, event: e.name, result: res, opponent_id: opp,
+      opponent_tag: tag(opp), elo_before: before, elo_after: Math.round((before + d) * 100) / 100,
+      elo_delta: d, opponent_elo_before: oppBefore, round: s.round });
+    add(w, l, wb, wd, lb, 'win');
+    add(l, w, lb, ld, wb, 'loss');
+    return s;
+  });
+  return { ...data, sets, elo };
+}
+
+// Glicko-2 chance that a player rated r1 (±rd1) beats one rated r2 (±rd2).
+function winChance(r1, rd1, r2, rd2) {
+  const S = 173.7178, phi = Math.sqrt((rd1 || 0) ** 2 + (rd2 || 0) ** 2) / S;
+  const g = 1 / Math.sqrt(1 + 3 * phi * phi / (Math.PI * Math.PI));
+  return 1 / (1 + Math.exp(-g * (r1 - r2) / S));
+}
+
+let lastDataDate = '';
+const ACTIVE_DAYS = 183;
+function isActive(id) {
+  const p = players[id];
+  if (!p || !p.lastPlayed || !lastDataDate) return true;
+  const cutoff = new Date(Date.parse(lastDataDate) - ACTIVE_DAYS * 864e5).toISOString().slice(0, 10);
+  return p.lastPlayed >= cutoff;
+}
+
 function processJSON(data) {
+  data = expandData(data);
+  lastDataDate = data.last_date || '';
   masterMatches=[]; allMatches=[]; players={}; playerNames=[];
   idToMainTag={}; latestTagDate={}; upsets=[];
 
@@ -291,8 +347,12 @@ function processJSON(data) {
     players[lId].losses++; players[lId].sets++;
     const wDelta = eloLookup[wId]?.[lId+'_'+(s.completed_at||s.date)+'_'+(s.round||'')] ?? null;
     const lDelta = eloLookup[lId]?.[wId+'_'+(s.completed_at||s.date)+'_'+(s.round||'')] ?? null;
-    players[wId].history.push({res:'W',opp:lId,event:s.event,date:s.date,round:s.round||'',eloDelta:wDelta});
-    players[lId].history.push({res:'L',opp:wId,event:s.event,date:s.date,round:s.round||'',eloDelta:lDelta});
+    // myChance: this player's chance to win going in (from the build, when present)
+    const wp = s.winner_win_prob ?? null;
+    players[wId].history.push({res:'W',opp:lId,event:s.event,date:s.date,round:s.round||'',eloDelta:wDelta,
+      oppEloThen:s.loser_elo_before ?? null, myChance:wp});
+    players[lId].history.push({res:'L',opp:wId,event:s.event,date:s.date,round:s.round||'',eloDelta:lDelta,
+      oppEloThen:s.winner_elo_before ?? null, myChance:wp == null ? null : 1 - wp});
     players[wId].abbeys.add(s.slug||s.event);
     players[lId].abbeys.add(s.slug||s.event);
     masterMatches.push({winner:wId,loser:lId,date:s.date,event:s.event,slug:s.slug||s.event,round:s.round||''});
@@ -310,6 +370,7 @@ function processJSON(data) {
     players[id].adjustedElo = Math.round(p.elo);
     players[id].sixMonthGain = Math.round(p.six_month_gain || 0);
     players[id].rd          = p.rd ?? null;
+    players[id].lastPlayed  = p.last_played ?? null;
     // Glicko-2 data marks provisional players itself (rating still uncertain:
     // too few sets, or away a long time). Older data falls back to "under 10 sets".
     players[id].provisional = p.provisional ?? (players[id].sets < 10);
@@ -334,7 +395,11 @@ function processJSON(data) {
   // Assign ranks only to confirmed players (10+ sets) — matches the rankings page
   let confirmedRank = 1;
   playerNames.forEach(id => {
-    if (!players[id].provisional) {
+    if (!players[id].lastPlayed) players[id].lastPlayed = players[id].history.at(-1)?.date || null;
+  });
+  playerNames.forEach(id => {
+    // Ranks count only settled, active players, the same list Rankings shows by default.
+    if (!players[id].provisional && isActive(id)) {
       players[id].globalRank = confirmedRank++;
     } else {
       players[id].globalRank = null; // provisional — no rank
@@ -439,6 +504,7 @@ function processJSON(data) {
   renderRankings();
   renderLeaderboards();
   renderEvents();
+  renderCommonH2H();
   handleUrlParams(false);
 }
 
@@ -451,6 +517,7 @@ function renderRankings() {
   const minElo = parseFloat(document.getElementById('ranking-min').value) || 0;
   const maxElo = parseFloat(document.getElementById('ranking-max').value) || 10000;
   const eventSlug = document.getElementById('ranking-event-filter').value;
+  const activeOnly = document.getElementById('ranking-active').checked;
 
   const tbody = document.getElementById('rankings-body');
 
@@ -461,6 +528,7 @@ function renderRankings() {
     if (!name.includes(filter)) return false;
     if (p.elo < minElo || p.elo > maxElo) return false;
     if (eventSlug && !p.abbeys.has(eventSlug)) return false;
+    if (activeOnly && !eventSlug && !isActive(id)) return false;
     return true;
   };
 
@@ -531,7 +599,7 @@ function renderRankings() {
   let rows = confirmed.map(id => makeRow(id, rank++, false));
 
   if (provisional.length) {
-    rows.push(`<tr><td colspan="8" style="padding:10px 12px;background:var(--surface2);border-top:1px solid var(--border);border-bottom:1px solid var(--border);"><span style="font-family:'Barlow Condensed',sans-serif;font-weight:700;font-size:11px;text-transform:uppercase;color:var(--text-muted);letter-spacing:1px;">Provisional Rankings — fewer than 10 sets</span></td></tr>`);
+    rows.push(`<tr><td colspan="8" style="padding:10px 12px;background:var(--surface2);border-top:1px solid var(--border);border-bottom:1px solid var(--border);"><span style="font-family:'Barlow Condensed',sans-serif;font-weight:700;font-size:11px;text-transform:uppercase;color:var(--text-muted);letter-spacing:1px;">Provisional — rating not settled yet (new, or back after a long break)</span></td></tr>`);
     rows = rows.concat(provisional.map(id => makeRow(id, null, true)));
   }
 
@@ -700,16 +768,21 @@ function renderProfile() {
   const wr = Math.round(p.wins/p.sets*100);
   let best=0, cur=0; p.history.forEach(h=>{if(h.res=='W'){cur++;best=Math.max(best,cur);}else cur=0;});
   
+  // Best wins: the wins where this player had the worst odds going in.
+  // Worst losses: the losses where they had the best odds. Odds come from both
+  // ratings at the time (and how settled they were), not today's ratings.
+  const chanceOf = h => h.myChance ?? winChance(0, 0, 0, 0);
   let bestWins = []; let seenBW = new Set();
   p.history
     .filter(h => h.res === 'W' && players[h.opp] && players[h.opp].abbeys.size >= 3)
-    .sort((a,b) => players[b.opp].adjustedElo - players[a.opp].adjustedElo)
+    .sort((a,b) => chanceOf(a) - chanceOf(b))
     .forEach(h => { if (!seenBW.has(h.opp) && bestWins.length < 4) { seenBW.add(h.opp); bestWins.push(h); } });
 
   let worstLosses = []; let seenWL = new Set();
-  p.history.filter(h => h.res === 'L' && players[h.opp].abbeys.size >= 3)
-           .sort((a,b) => players[a.opp].adjustedElo - players[b.opp].adjustedElo)
+  p.history.filter(h => h.res === 'L' && players[h.opp] && players[h.opp].abbeys.size >= 3)
+           .sort((a,b) => chanceOf(b) - chanceOf(a))
            .forEach(h => { if (!seenWL.has(h.opp) && worstLosses.length < 4) { seenWL.add(h.opp); worstLosses.push(h); } });
+  const oddsLine = h => `<span style="font-size:12px;color:var(--text-muted);flex-shrink:0;margin-left:8px;text-align:right" title="${esc(h.event)} · ${h.date}">${h.oppEloThen != null ? Math.round(h.oppEloThen) + ' then · ' : ''}${h.myChance != null ? 'had ' + Math.round(h.myChance * 100) + '%' : ''}</span>`;
 
   let nemeses = Object.entries(p.history.reduce((acc, h) => { 
     if(h.res=='L') acc[h.opp] = (acc[h.opp] || 0) + 1; 
@@ -741,6 +814,9 @@ function renderProfile() {
   const placeColor = pl => pl.placing === 1 ? 'var(--yellow)' : pl.placing <= 3 ? '#ccc' : 'var(--text-muted)';
 
   const victoriesCount = victories[id]?.count || 0;
+  const avgPlacing = pls.length ? pls.reduce((a, pl) => a + pl.placing, 0) / pls.length : null;
+  const top8s = pls.filter(pl => pl.placing <= 8).length;
+  const top3s = pls.filter(pl => pl.placing <= 3).length;
 
   document.getElementById('profile-content').innerHTML = `
 
@@ -755,7 +831,7 @@ function renderProfile() {
         <div style="padding:12px 20px;border-right:1px solid var(--border);flex:1;min-width:100px;">
           <div style="font-size:10px;text-transform:uppercase;font-weight:700;color:var(--text-muted);margin-bottom:3px">ELO</div>
           <div style="font-family:'Barlow Condensed',sans-serif;font-weight:800;font-size:24px;color:var(--yellow)">${p.adjustedElo}</div>
-          <div style="font-size:11px;color:var(--text-muted)">${p.globalRank ? `Rank #${p.globalRank} · top ${Math.ceil(p.globalRank / playerNames.filter(i=>players[i].sets>=10).length * 100)}%` : 'Provisional'}</div>
+          <div style="font-size:11px;color:var(--text-muted)">${p.globalRank ? `Rank #${p.globalRank} · top ${Math.ceil(p.globalRank / playerNames.filter(i=>players[i].globalRank).length * 100)}%` : p.provisional ? 'Provisional' : `Inactive · last played ${p.lastPlayed || '?'}`}</div>
         </div>
         <div style="padding:12px 20px;border-right:1px solid var(--border);flex:1;min-width:100px;">
           <div style="font-size:10px;text-transform:uppercase;font-weight:700;color:var(--text-muted);margin-bottom:3px">Record</div>
@@ -771,6 +847,11 @@ function renderProfile() {
           <div style="font-size:10px;text-transform:uppercase;font-weight:700;color:var(--text-muted);margin-bottom:3px">Win Streak</div>
           <div style="font-family:'Barlow Condensed',sans-serif;font-weight:800;font-size:24px;">${best}</div>
           <div style="font-size:11px;color:var(--text-muted)">longest</div>
+        </div>
+        <div style="padding:12px 20px;border-right:1px solid var(--border);flex:1;min-width:100px;">
+          <div style="font-size:10px;text-transform:uppercase;font-weight:700;color:var(--text-muted);margin-bottom:3px">Avg Placing</div>
+          <div style="font-family:'Barlow Condensed',sans-serif;font-weight:800;font-size:24px;">${avgPlacing ? avgPlacing.toFixed(1) : '—'}</div>
+          <div style="font-size:11px;color:var(--text-muted)">${top8s} top 8 · ${top3s} top 3 · ${victoriesCount} won</div>
         </div>
         <div style="padding:12px 20px;flex:1;min-width:100px;">
           <div style="font-size:10px;text-transform:uppercase;font-weight:700;color:var(--text-muted);margin-bottom:3px">Aerius Number</div>
@@ -791,7 +872,7 @@ function renderProfile() {
         ${bestWins.length ? bestWins.map(w => `
           <div style="display:flex;align-items:center;justify-content:space-between;padding:7px 0;border-bottom:1px solid var(--surface2);">
             <span class="player-name-cell" style="font-size:15px;" onclick="goToProfile('${esc(idToMainTag[w.opp]||w.opp)}')">${esc(idToMainTag[w.opp]||w.opp)}</span>
-            <span style="font-size:12px;color:var(--text-muted);flex-shrink:0;margin-left:8px">ELO ${players[w.opp].adjustedElo}</span>
+            ${oddsLine(w)}
           </div>`).join('') : '<div style="font-size:13px;color:var(--text-muted);padding:6px 0">N/A</div>'}
       </div>
 
@@ -801,7 +882,7 @@ function renderProfile() {
         ${worstLosses.length ? worstLosses.map(l => `
           <div style="display:flex;align-items:center;justify-content:space-between;padding:7px 0;border-bottom:1px solid var(--surface2);">
             <span class="player-name-cell" style="font-size:15px;" onclick="goToProfile('${esc(idToMainTag[l.opp]||l.opp)}')">${esc(idToMainTag[l.opp]||l.opp)}</span>
-            <span style="font-size:12px;color:var(--text-muted);flex-shrink:0;margin-left:8px">ELO ${players[l.opp].adjustedElo}</span>
+            ${oddsLine(l)}
           </div>`).join('') : '<div style="font-size:13px;color:var(--text-muted);padding:6px 0">N/A</div>'}
       </div>
 
@@ -1174,17 +1255,61 @@ function filterHistory(id) {
   document.getElementById('history-body').innerHTML = renderHistory(filtered);
 }
 
+// Most-played matchups, shown under the H2H search until two players are picked.
+function renderCommonH2H() {
+  const el = document.getElementById('h2h-common');
+  if (!el) return;
+  const pairs = {};
+  allMatches.forEach(m => {
+    const [a, b] = [m.winner, m.loser].sort();
+    const k = a + '|' + b;
+    const r = pairs[k] ??= { a, b, wa: 0, wb: 0 };
+    if (m.winner === a) r.wa++; else r.wb++;
+  });
+  const top = Object.values(pairs).sort((x, y) => (y.wa + y.wb) - (x.wa + x.wb)).slice(0, 12);
+  el.innerHTML = `<div class="stat-label" style="margin:4px 0 10px">Most played matchups</div>
+    <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:8px">
+    ${top.map(r => {
+      const ta = idToMainTag[r.a] || r.a, tb = idToMainTag[r.b] || r.b;
+      return `<div class="h2h-pick" data-a="${esc(ta)}" data-b="${esc(tb)}" onclick="pickH2H(this.dataset.a,this.dataset.b)"
+        style="display:flex;align-items:center;gap:8px;padding:10px 12px;background:var(--surface);border:1px solid var(--border);border-radius:var(--radius);cursor:pointer">
+        <span style="flex:1;min-width:0;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(ta)} <span style="color:var(--text-muted);font-weight:400">vs</span> ${esc(tb)}</span>
+        <span style="font-family:'Barlow Condensed',sans-serif;font-weight:700;color:var(--yellow);flex-shrink:0">${r.wa}-${r.wb}</span>
+      </div>`;
+    }).join('')}</div>`;
+}
+
+function pickH2H(a, b) {
+  document.getElementById('h2h-p1').value = a;
+  document.getElementById('h2h-p2').value = b;
+  renderH2H();
+}
+
 function renderH2H() {
   const n1 = document.getElementById('h2h-p1').value.trim();
   const n2 = document.getElementById('h2h-p2').value.trim();
   const id1 = Object.keys(idToMainTag).find(k => idToMainTag[k] === n1) || n1;
   const id2 = Object.keys(idToMainTag).find(k => idToMainTag[k] === n2) || n2;
   if (!players[id1] || !players[id2]) return;
+  document.getElementById('h2h-common').innerHTML = '';
   const matches = allMatches.filter(m => (m.winner == id1 && m.loser == id2) || (m.winner == id2 && m.loser == id1));
   const w1 = matches.filter(m => m.winner == id1).length, w2 = matches.length - w1;
+  const p1 = players[id1], p2 = players[id2];
+  const c1 = winChance(p1.elo, p1.rd, p2.elo, p2.rd);
+  const pct1 = Math.round(c1 * 100), pct2 = 100 - pct1;
   document.getElementById('h2h-result').innerHTML = `
     <div style="background:var(--surface); padding:20px; text-align:center; border-radius:var(--radius); margin-bottom:20px">
       <h2><span class="player-name-cell" onclick="goToProfile('${esc(idToMainTag[id1]||id1)}')">${esc(idToMainTag[id1]||id1)}</span> <span style="color:var(--yellow)">${w1} - ${w2}</span> <span class="player-name-cell" onclick="goToProfile('${esc(idToMainTag[id2]||id2)}')">${esc(idToMainTag[id2]||id2)}</span></h2>
+      <div style="margin:14px auto 0;max-width:420px">
+        <div style="font-size:10px;text-transform:uppercase;font-weight:700;color:var(--text-muted);margin-bottom:6px;letter-spacing:1px">Next set prediction</div>
+        <div style="display:flex;height:10px;border-radius:5px;overflow:hidden;background:var(--surface2)">
+          <div style="width:${pct1}%;background:var(--green)"></div><div style="width:${pct2}%;background:var(--loss)"></div>
+        </div>
+        <div style="display:flex;justify-content:space-between;margin-top:6px;font-family:'Barlow Condensed',sans-serif;font-weight:700;font-size:16px">
+          <span style="color:var(--green)">${pct1}%</span><span style="color:var(--loss)">${pct2}%</span>
+        </div>
+        <div style="font-size:11px;color:var(--text-muted);margin-top:2px">From current ratings (${p1.adjustedElo} vs ${p2.adjustedElo})${p1.provisional || p2.provisional ? ', one rating is still provisional' : ''}</div>
+      </div>
     </div>
     <table>${matches.reverse().map(m => `<tr><td><span class="player-name-cell" onclick="goToProfile('${esc(idToMainTag[m.winner]||m.winner)}')">${esc(idToMainTag[m.winner]||m.winner)}</span> def. <span class="player-name-cell" onclick="goToProfile('${esc(idToMainTag[m.loser]||m.loser)}')">${esc(idToMainTag[m.loser]||m.loser)}</span></td><td>${esc(m.event)}</td><td>${m.date}</td></tr>`).join('')}</table>`;
 }

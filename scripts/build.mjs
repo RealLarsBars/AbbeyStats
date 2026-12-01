@@ -18,8 +18,31 @@ const readOpt = (p, dflt) => (existsSync(p) ? JSON.parse(readFileSync(p, 'utf8')
 // to an account, and people with several accounts that the old site merged.
 const aliases = readOpt('data/aliases.json', {});
 const canon = id => aliases[id] ?? id;
-const rawSets = JSON.parse(readFileSync('data/sets.json', 'utf8'))
+// Players who entered without a start.gg account (and weren't merged into one)
+// are left out of everything: their sets don't count for anyone.
+const isLinked = id => !/^(startgg_player|tag):/.test(id);
+const allSets = JSON.parse(readFileSync('data/sets.json', 'utf8'))
   .map(s => ({ ...s, winner_id: canon(s.winner_id), loser_id: canon(s.loser_id) }));
+
+// An unlinked entry still counts if its tag clearly belongs to someone who is
+// linked: same tag (ignoring case, spaces, punctuation and a "Sponsor | " prefix)
+// as exactly one linked player has ever used.
+const normTag = t => (t || '').split('|').pop().toLowerCase().replace(/[^a-z0-9]/g, '');
+const linkedByTag = {};
+for (const s of allSets) for (const [id, t] of [[s.winner_id, s.winner_tag], [s.loser_id, s.loser_tag]]) {
+  const k = normTag(t);
+  if (isLinked(id) && k) (linkedByTag[k] ??= new Set()).add(id);
+}
+const tagMatches = {};
+const resolve = (id, t) => {
+  if (isLinked(id)) return id;
+  const hit = linkedByTag[normTag(t)];
+  if (hit?.size === 1) { const to = [...hit][0]; tagMatches[id] = to; return to; }
+  return id;
+};
+for (const s of allSets) { s.winner_id = resolve(s.winner_id, s.winner_tag); s.loser_id = resolve(s.loser_id, s.loser_tag); }
+const rawSets = allSets.filter(s => isLinked(s.winner_id) && isLinked(s.loser_id));
+const skipped = allSets.length - rawSets.length;
 const rawPlacements = readOpt('data/placements.json', {});
 // tag-overrides.json fixes display names, e.g. accounts start.gg now shows as "Deleted User".
 const tagOverrides = readOpt('data/tag-overrides.json', {});
@@ -94,6 +117,7 @@ for (const { slug, sets } of eventOrder) {
       winner_id: s.winner_id, winner_tag: s.winner_tag, loser_id: s.loser_id, loser_tag: s.loser_tag,
       winner_elo_before: round2(wB), loser_elo_before: round2(lB),
       winner_win_prob: Math.round(prob * 1000) / 1000, upset,
+      winner_delta: round2(wD), loser_delta: round2(lD),
     });
     running[s.winner_id] += wD; running[s.loser_id] += lD;
     stats[s.winner_id].wins++; stats[s.winner_id].sets++;
@@ -118,6 +142,7 @@ for (const [id, st] of Object.entries(stats)) {
   players[id] = {
     id, tag: tagOverrides[id] ?? st.tag, wins: st.wins, losses: st.losses, sets: st.sets,
     abbey_count: st.events.size,
+    last_played: history[id].at(-1).date,
     elo: round2(r[id].rating), rd: round2(rd), provisional: rd > PROVISIONAL_RD,
     elo_baseline: baseline, six_month_gain: round2(r[id].rating - baseline),
   };
@@ -132,8 +157,9 @@ for (const [slug, rows] of Object.entries(rawPlacements)) {
     (rec[s.winner_id] ??= [0, 0])[0]++;
     (rec[s.loser_id] ??= [0, 0])[1]++;
   }
-  placements[slug] = rows.map(p => {
-    const id = canon(p.player_id);
+  placements[slug] = rows.map(p => ({ ...p, player_id: tagMatches[canon(p.player_id)] ?? canon(p.player_id) }))
+    .filter(p => isLinked(p.player_id)).map(p => {
+    const id = p.player_id;
     return {
       placing: p.placing, player_id: id, player_tag: players[id]?.tag ?? p.player_tag,
       set_wins: rec[id]?.[0] ?? 0, set_losses: rec[id]?.[1] ?? 0,
@@ -141,18 +167,28 @@ for (const [slug, rows] of Object.entries(rawPlacements)) {
   }).sort((a, b) => a.placing - b.placing);
 }
 
+// Compact output (format 2). The page expands it: event names, tags and each
+// player's rating history are rebuilt from these, which keeps the file small.
+const usedEvents = [...new Set(outSets.map(x => x.slug))].map(sl => eventBySlug[sl])
+  .map(e => ({ slug: e.slug, name: e.name, number: e.number, kind: e.kind, date: e.date }));
 const data = {
+  format: 2,
   generated_at: new Date().toISOString(),
   rating_system: 'glicko2',
   last_date: last.date,
   last_event: last.event,
   total_sets: outSets.length,
   total_players: Object.keys(players).length,
-  sets: outSets,
+  events: usedEvents,
   players,
-  elo: history,
+  // [set_id, slug, completed_at, round, winner, loser, winner rating before,
+  //  loser rating before, winner change, loser change, winner's win chance, upset]
+  sets: outSets.map(x => [x.set_id, x.slug, x.completed_at, x.round, x.winner_id, x.loser_id,
+    x.winner_elo_before, x.loser_elo_before, x.winner_delta, x.loser_delta, x.winner_win_prob, x.upset ? 1 : 0]),
   placements,
 };
+function linkedTagOf(id) { return players[id]?.tag ?? id; }
 mkdirSync(dirname(out), { recursive: true });
 writeFileSync(out, JSON.stringify(data));
-console.log(`wrote ${out}: ${outSets.length} sets, ${Object.keys(players).length} players, last event ${last.event}`);
+console.log(`matched ${Object.keys(tagMatches).length} unlinked entries to linked players by tag: ${Object.keys(tagMatches).map(k => linkedTagOf(tagMatches[k])).join(', ')}`);
+console.log(`wrote ${out}: ${outSets.length} sets (${skipped} with unlinked players left out), ${Object.keys(players).length} players, last event ${last.event}`);
