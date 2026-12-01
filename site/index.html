@@ -96,14 +96,6 @@ input[type="text"], input[type="number"], select { background: var(--surface2); 
 .stat-list-item { display:flex; justify-content:space-between; align-items:center; padding: 6px 0; border-bottom: 1px solid var(--surface2); }
 .stat-list-item:last-child { border-bottom: none; padding-bottom: 0; }
 
-/* ── PHONES: keep the rankings table to the columns that fit ── */
-@media (max-width: 640px) {
-  #rankings-table th:nth-child(4), #rankings-table td:nth-child(4),
-  #rankings-table th:nth-child(6), #rankings-table td:nth-child(6),
-  #rankings-table th:nth-child(8), #rankings-table td:nth-child(8) { display: none; }
-  #rankings-table td, #rankings-table th { padding-left: 6px; padding-right: 6px; }
-  .page-header-inner { padding: 0 16px; }
-}
 
 /* ── HEADER ── */
 .page-header { background: var(--surface); border-bottom: 2px solid var(--yellow); }
@@ -114,6 +106,76 @@ input[type="text"], input[type="number"], select { background: var(--surface2); 
 .page-header-meta #last-updated { font-size: 11px; color: var(--yellow); }
 .page-header-meta #match-count-header { font-size: 11px; color: var(--text-muted); }
 
+
+.nowrap { white-space: nowrap; }
+.tab-short { display: none; }
+.more-btn { display: block; width: 100%; padding: 12px; font-size: 14px; margin: 4px 0 14px; }
+.nav-tabs { position: sticky; top: 0; z-index: 100; }
+
+/* ── PHONES ── */
+@media (max-width: 640px) {
+  body { font-size: 14px; }
+  .main { padding: 16px 16px 40px; }
+  .page-header-inner { padding: 0 16px; height: 50px; }
+  .page-title { font-size: 20px; }
+
+  /* five tabs that all fit: icon over a short label */
+  .nav-tabs { padding: 0; gap: 0; }
+  .tab-btn { flex: 1; padding: 8px 2px 7px; font-size: 12px; display: flex; flex-direction: column; align-items: center; gap: 2px; }
+  .tab-ico { font-size: 17px; line-height: 1; }
+  .tab-full { display: none; }
+  .tab-short { display: inline; }
+
+  .status-bar { padding: 4px 4px 4px 12px; margin-bottom: 14px; font-size: 12px; }
+  .status-bar .btn { padding: 6px 10px; }
+  .section-title { font-size: 18px; margin-bottom: 12px; }
+
+  /* 16px inputs stop iPhones zooming in when you tap a search box */
+  input[type="text"], input[type="number"], select { font-size: 16px !important; padding: 9px 10px; }
+
+  /* rankings filters: search on its own line, then two per row */
+  .rank-filters { display: grid !important; grid-template-columns: 1fr 1fr auto; gap: 8px !important; }
+  .rank-filters > * { width: 100% !important; margin: 0 !important; }
+  #ranking-filter, #ranking-event-filter { grid-column: 1 / -1; }
+  #ranking-max { grid-column: 2 / -1; }
+  #ranking-active { width: auto !important; }
+  #sort-dir { width: auto !important; height: 100%; }
+
+  /* rankings table: rank, player, rating, record, 6-month change */
+  #rankings-table th:nth-child(4), #rankings-table td:nth-child(4),
+  #rankings-table th:nth-child(6), #rankings-table td:nth-child(6),
+  #rankings-table th:nth-child(8), #rankings-table td:nth-child(8) { display: none; }
+  #rankings-table td, #rankings-table th { padding-left: 5px; padding-right: 5px; }
+  #rankings-table td:first-child, #rankings-table th:first-child { padding-left: 0; width: 28px; }
+  #rankings-table .player-name-cell { font-size: 15px; word-break: break-word; }
+  .rec-cell { white-space: nowrap; font-size: 13px; }
+  .prov-badge { display: none; }
+
+  /* head to head */
+  .h2h-search { flex-wrap: wrap; gap: 8px !important; }
+  .h2h-search > div { flex: 1 1 40% !important; }
+  .h2h-search > .btn { flex: 1 1 100%; padding: 11px; }
+  .h2h-table td { padding: 8px 4px; font-size: 13px; vertical-align: top; }
+  .h2h-table .player-name-cell { font-size: 14px; }
+
+  /* profile */
+  .profile-search { gap: 8px !important; }
+  .profile-search-box { width: auto !important; flex: 1; min-width: 0; }
+  .copy-label { display: none; }
+  .kstats { display: grid !important; grid-template-columns: 1fr 1fr; }
+  .kstats > div { padding: 10px 12px !important; min-width: 0 !important; border-right: 1px solid var(--border); border-bottom: 1px solid var(--border); }
+  .kstats > div:nth-child(2n) { border-right: none !important; }
+  .kstats > div:nth-last-child(-n+2) { border-bottom: none; }
+  .kstats > div > div:nth-child(2) { font-size: 21px !important; }
+  .cols-3 { grid-template-columns: 1fr !important; }
+  .chart-title { flex-wrap: wrap; gap: 8px; }
+  .chart-title::after { display: none; }
+
+  /* events: top 8 above upsets */
+  .evt-cols { grid-template-columns: 1fr !important; }
+  .evt-cols > div:first-child { border-right: none !important; border-bottom: 1px solid var(--border); }
+  #lb-content { grid-template-columns: 1fr !important; }
+}
 </style>
 </head>
 <body>
@@ -129,11 +191,11 @@ input[type="text"], input[type="number"], select { background: var(--surface2); 
 </header>
 
 <div class="nav-tabs">
-  <button class="tab-btn active" onclick="switchTab('rankings')">🏆 Rankings</button>
-  <button class="tab-btn" onclick="switchTab('h2h')">⚔️ H2H</button>
-  <button class="tab-btn" onclick="switchTab('player')">📊 Profiles</button>
-  <button class="tab-btn" onclick="switchTab('events')">📅 Events</button>
-  <button class="tab-btn" onclick="switchTab('leaderboards')">🏅 Leaderboards</button>
+  <button class="tab-btn active" onclick="switchTab('rankings')"><span class="tab-ico">🏆</span> Rankings</button>
+  <button class="tab-btn" onclick="switchTab('h2h')"><span class="tab-ico">⚔️</span> H2H</button>
+  <button class="tab-btn" onclick="switchTab('player')"><span class="tab-ico">📊</span> Profiles</button>
+  <button class="tab-btn" onclick="switchTab('events')"><span class="tab-ico">📅</span> Events</button>
+  <button class="tab-btn" onclick="switchTab('leaderboards')"><span class="tab-ico">🏅</span> <span class="tab-full">Leaderboards</span><span class="tab-short">Boards</span></button>
 </div>
 
 <div class="main">
@@ -145,7 +207,7 @@ input[type="text"], input[type="number"], select { background: var(--surface2); 
 
   <div class="tab-panel active" id="tab-rankings">
     <div class="section-title">ELO Rankings</div>
-    <div style="display:flex; gap:10px; margin-bottom:20px; align-items:center; flex-wrap:wrap;">
+    <div class="rank-filters" style="display:flex; gap:10px; margin-bottom:20px; align-items:center; flex-wrap:wrap;">
       <input type="text" id="ranking-filter" placeholder="Search player..." oninput="renderRankings()" autocomplete="off" style="width:140px">
       <input type="number" id="ranking-min" placeholder="Min ELO" oninput="renderRankings()" style="width:80px">
       <input type="number" id="ranking-max" placeholder="Max ELO" oninput="renderRankings()" style="width:80px">
@@ -177,7 +239,7 @@ input[type="text"], input[type="number"], select { background: var(--surface2); 
 
   <div class="tab-panel" id="tab-h2h">
     <div class="section-title">Head to Head</div>
-    <div style="display:flex; gap:10px; margin-bottom:20px; position:relative;">
+    <div class="h2h-search" style="display:flex; gap:10px; margin-bottom:20px; position:relative;">
       <div style="position:relative; flex:1">
         <input type="text" id="h2h-p1" placeholder="Player 1" oninput="showAC(this,'ac-p1')" onblur="hideAC('ac-p1')" style="width:100%" autocomplete="off">
         <div id="ac-p1" class="autocomplete-list"></div>
@@ -195,13 +257,13 @@ input[type="text"], input[type="number"], select { background: var(--surface2); 
 
   <div class="tab-panel" id="tab-player">
     <div class="section-title">Player Stats</div>
-    <div style="display:flex; gap:10px; margin-bottom:20px; position:relative;">
-      <div style="position:relative; width:300px">
+    <div class="profile-search" style="display:flex; gap:10px; margin-bottom:20px; position:relative;">
+      <div class="profile-search-box" style="position:relative; width:300px">
         <input type="text" id="profile-search" placeholder="Search player..." oninput="showAC(this,'ac-profile')" onblur="hideAC('ac-profile')" style="width:100%" autocomplete="off">
         <div id="ac-profile" class="autocomplete-list"></div>
       </div>
       <button class="btn" onclick="renderProfile()">View</button>
-      <button class="btn btn-outline" onclick="copyProfileLink()">🔗 Copy Link</button>
+      <button class="btn btn-outline" onclick="copyProfileLink()" title="Copy link">🔗<span class="copy-label"> Copy Link</span></button>
     </div>
     <div id="profile-content"></div>
   </div>
@@ -209,7 +271,7 @@ input[type="text"], input[type="number"], select { background: var(--surface2); 
   <div class="tab-panel" id="tab-events">
     <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:16px;flex-wrap:wrap;gap:10px;">
       <div class="section-title" style="margin-bottom:0">Events</div>
-      <select id="events-filter" onchange="filterEvents()" style="width:280px;font-family:'Barlow Condensed',sans-serif;font-weight:700;font-size:14px;">
+      <select id="events-filter" onchange="filterEvents()" style="width:280px;max-width:100%;font-family:'Barlow Condensed',sans-serif;font-weight:700;font-size:14px;">
         <option value="">All Events</option>
       </select>
     </div>
@@ -585,10 +647,10 @@ function renderRankings() {
 
     return `<tr style="${rowStyle}">
       <td>${rankDisplay}</td>
-      <td class="player-name-cell" onclick="goToProfile('${esc(name)}')">${esc(name)}${isProvisional ? `<span style="font-size:10px;font-weight:700;color:var(--text-muted);margin-left:6px;vertical-align:middle;background:var(--surface2);padding:1px 5px;border-radius:3px;border:1px solid var(--border)">PROVISIONAL</span>` : ''}</td>
+      <td class="player-name-cell" onclick="goToProfile('${esc(name)}')">${esc(name)}${isProvisional ? `<span class="prov-badge" style="font-size:10px;font-weight:700;color:var(--text-muted);margin-left:6px;vertical-align:middle;background:var(--surface2);padding:1px 5px;border-radius:3px;border:1px solid var(--border)">PROVISIONAL</span>` : ''}</td>
       <td${eloTitle}>${eloDisplay}</td>
       <td class="an-val">${anDisplay}</td>
-      <td><span style="color:var(--green)">${p.wins}W</span> <span style="color:var(--loss)">${p.losses}L</span></td>
+      <td class="rec-cell"><span style="color:var(--green)">${p.wins}W</span> <span style="color:var(--loss)">${p.losses}L</span></td>
       <td>${wr}%</td>
       <td style="font-family:'Barlow Condensed',sans-serif;font-weight:700;font-size:15px;color:${gainColor}">${gainDisplay}</td>
       <td><div class="form-dots">${recentHTML}</div></td>
@@ -820,6 +882,7 @@ function renderProfile() {
   const top8s = pls.filter(pl => pl.placing <= 8).length;
   const top3s = pls.filter(pl => pl.placing <= 3).length;
 
+  currentProfileId = id;
   document.getElementById('profile-content').innerHTML = `
 
     <!-- ── Header ── -->
@@ -829,7 +892,7 @@ function renderProfile() {
         ${victoriesCount ? `<span style="font-family:'Barlow Condensed',sans-serif;font-weight:800;font-size:14px;padding:3px 10px;border-radius:4px;background:rgba(233,188,75,0.15);color:var(--yellow);border:1px solid rgba(233,188,75,0.3);">👑 ${victoriesCount}× Champion</span>` : ''}
       </div>
       <!-- Key stats strip -->
-      <div style="display:flex;gap:0;background:var(--surface);border:1px solid var(--border);border-radius:var(--radius);overflow:hidden;flex-wrap:wrap;">
+      <div class="kstats" style="display:flex;gap:0;background:var(--surface);border:1px solid var(--border);border-radius:var(--radius);overflow:hidden;flex-wrap:wrap;">
         <div style="padding:12px 20px;border-right:1px solid var(--border);flex:1;min-width:100px;">
           <div style="font-size:10px;text-transform:uppercase;font-weight:700;color:var(--text-muted);margin-bottom:3px">ELO</div>
           <div style="font-family:'Barlow Condensed',sans-serif;font-weight:800;font-size:24px;color:var(--yellow)">${p.adjustedElo}</div>
@@ -866,7 +929,7 @@ function renderProfile() {
     ${pathHtml}
 
     <!-- ── Main 3-col section ── -->
-    <div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:12px;margin-bottom:12px;">
+    <div class="cols-3" style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:12px;margin-bottom:12px;">
 
       <!-- Best Wins -->
       <div class="stat-card" style="border-left-color:var(--green)">
@@ -945,13 +1008,20 @@ function renderProfile() {
     <div class="section-title" style="margin-top:8px">Match History</div>
     ${renderEloChart(id)}
     <div style="margin-bottom:12px">
-      <input type="text" id="hist-filter" placeholder="Search opponent or event..." oninput="filterHistory('${id}')" style="width:100%" autocomplete="off">
+      <input type="text" id="hist-filter" placeholder="Search opponent or event..." oninput="filterHistory(currentProfileId)" style="width:100%" autocomplete="off">
     </div>
     <div id="history-body">${renderHistory(p.history)}</div>
   `;
 }
 
-function renderHistory(h) {
+const PAGE = 15;   // events shown before "Show more"
+function moreButton(onclick, left) {
+  return left > 0 ? `<button class="btn btn-outline more-btn" onclick="${onclick}">Show more (${left} more)</button>` : '';
+}
+
+let histShown = PAGE;
+function renderHistory(h, keepCount) {
+  if (!keepCount) histShown = PAGE;
   if (!h.length) return '<div style="color:var(--text-muted);padding:20px 0">No matches</div>';
 
   // Group by event, preserving reverse-chronological order
@@ -962,7 +1032,8 @@ function renderHistory(h) {
     seen.get(m.event).push(m);
   });
 
-  return grouped.map(eventName => {
+  const more = moreButton("histShown+=PAGE;filterHistory(currentProfileId,true)", grouped.length - histShown);
+  return grouped.slice(0, histShown).map(eventName => {
     const sets = seen.get(eventName);
     const netElo = sets.reduce((sum, m) => sum + (m.eloDelta ?? 0), 0);
     const netStr  = netElo > 0 ? '+' + netElo.toFixed(1) : netElo.toFixed(1);
@@ -991,13 +1062,15 @@ function renderHistory(h) {
       </div>
       ${rows}
     </div>`;
-  }).join('');
+  }).join('') + more;
 }
 
 // ════════════════════════════════════════
 //  EVENTS TAB
 // ════════════════════════════════════════
-function renderEvents(filterSlug) {
+let eventsShown = PAGE;
+function renderEvents(filterSlug, keepCount) {
+  if (!keepCount) eventsShown = PAGE;
   const container = document.getElementById('events-content');
   if (!container) return;
 
@@ -1028,7 +1101,8 @@ function renderEvents(filterSlug) {
 
   const medals = ['🥇','🥈','🥉','4️⃣','5️⃣','5️⃣','7️⃣','7️⃣'];
 
-  container.innerHTML = events.map(ev => {
+  const moreEvents = filterSlug ? '' : moreButton("eventsShown+=PAGE;renderEvents(null,true)", events.length - eventsShown);
+  container.innerHTML = (filterSlug ? events : events.slice(0, eventsShown)).map(ev => {
     const top8 = (placements[ev.slug] || []).slice(0, 8);
     const winner = top8[0] || null;
 
@@ -1074,7 +1148,7 @@ function renderEvents(filterSlug) {
           <div class="player-name-cell" style="font-size:18px;color:var(--yellow)" onclick="goToProfile('${esc(winner.player_tag)}')">${esc(winner.player_tag)}</div>
         </div>` : ''}
       </div>
-      <div style="display:grid;grid-template-columns:1fr 1fr;">
+      <div class="evt-cols" style="display:grid;grid-template-columns:1fr 1fr;">
         <div style="padding:12px 16px;border-right:1px solid var(--border);">
           <div style="font-size:10px;text-transform:uppercase;font-weight:700;color:var(--text-muted);margin-bottom:6px">Top 8</div>
           ${top8Html}
@@ -1085,7 +1159,7 @@ function renderEvents(filterSlug) {
         </div>
       </div>
     </div>`;
-  }).join('');
+  }).join('') + moreEvents;
 }
 
 function filterEvents() {
@@ -1119,7 +1193,12 @@ function hideEloTip() {
 
 function scrollToEvent(clusterId) {
   hideEloTip();
-  const el = document.getElementById(clusterId);
+  let el = document.getElementById(clusterId);
+  if (!el && currentProfileId) {   // older event hidden behind "Show more": show everything
+    histShown = Infinity; document.getElementById('hist-filter').value = '';
+    filterHistory(currentProfileId, true);
+    el = document.getElementById(clusterId);
+  }
   if (!el) return;
   // Highlight the cluster
   document.querySelectorAll('[id^="evt-"]').forEach(e => e.style.boxShadow = '');
@@ -1242,7 +1321,7 @@ function renderEloChart(id) {
   const initialPoints = getChartPoints(p.eloHistory, 'all');
 
   return `
-    <div class="section-title" style="margin-top:28px;display:flex;align-items:center;justify-content:space-between;">
+    <div class="section-title chart-title" style="margin-top:28px;display:flex;align-items:center;justify-content:space-between;">
       <span>ELO Over Time</span>
       <div style="display:flex;gap:6px;">
         <button ${btnStyle(true, 'all')}>Lifetime</button>
@@ -1254,13 +1333,14 @@ function renderEloChart(id) {
     </div>`;
 }
 
-function filterHistory(id) {
+let currentProfileId = null;
+function filterHistory(id, keepCount) {
   const f = document.getElementById('hist-filter').value.toLowerCase();
   const p = players[id];
   const filtered = f
     ? p.history.filter(m => (idToMainTag[m.opp]||m.opp).toLowerCase().includes(f) || m.event.toLowerCase().includes(f))
     : p.history;
-  document.getElementById('history-body').innerHTML = renderHistory(filtered);
+  document.getElementById('history-body').innerHTML = renderHistory(filtered, keepCount);
 }
 
 // Most-played matchups, shown under the H2H search until two players are picked.
@@ -1319,7 +1399,7 @@ function renderH2H() {
         <div style="font-size:11px;color:var(--text-muted);margin-top:2px">From current ratings (${p1.adjustedElo} vs ${p2.adjustedElo})${p1.provisional || p2.provisional ? ', one rating is still provisional' : ''}</div>
       </div>
     </div>
-    <table>${matches.reverse().map(m => `<tr><td><span class="player-name-cell" onclick="goToProfile('${esc(idToMainTag[m.winner]||m.winner)}')">${esc(idToMainTag[m.winner]||m.winner)}</span> def. <span class="player-name-cell" onclick="goToProfile('${esc(idToMainTag[m.loser]||m.loser)}')">${esc(idToMainTag[m.loser]||m.loser)}</span></td><td>${esc(m.event)}</td><td>${m.date}</td></tr>`).join('')}</table>`;
+    <table class="h2h-table">${matches.reverse().map(m => `<tr><td><span class="player-name-cell" onclick="goToProfile('${esc(idToMainTag[m.winner]||m.winner)}')">${esc(idToMainTag[m.winner]||m.winner)}</span> def. <span class="player-name-cell" onclick="goToProfile('${esc(idToMainTag[m.loser]||m.loser)}')">${esc(idToMainTag[m.loser]||m.loser)}</span></td><td>${esc(m.event)}</td><td class="nowrap">${m.date}</td></tr>`).join('')}</table>`;
 }
 
 // ════════════════════════════════════════
@@ -1350,8 +1430,9 @@ function setPageTitle(title) {
 function switchTab(tabId, push = true) {
   document.querySelectorAll('.tab-btn, .tab-panel').forEach(el => el.classList.remove('active'));
   const btn = document.querySelector(`[onclick="switchTab('${tabId}')"]`);
-  if (btn) btn.classList.add('active');
+  if (btn) { btn.classList.add('active'); btn.scrollIntoView({ block: 'nearest', inline: 'nearest' }); }
   document.getElementById('tab-' + tabId).classList.add('active');
+  if (push) window.scrollTo(0, 0);
   if (push) {
     const url = new URL(window.location);
     url.searchParams.set('tab', tabId);
