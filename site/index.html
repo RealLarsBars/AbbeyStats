@@ -1562,6 +1562,31 @@ async function drawStatCard(info) {
     text(badge, PAD + subW + 12, 201, C.yellow);
   }
 
+  // path to Aerius, top right next to the name
+  if (p.aeriusNumber > 0 && p.aeriusNumber !== Infinity) {
+    const chain = [];
+    for (let cur = id; cur; cur = players[cur].aeriusParent) chain.push(idToMainTag[cur] || cur);
+    font('800', 104); const nameEnd = PAD + x.measureText(nm).width + 48;
+    const right = W - PAD, avail = right - Math.max(nameEnd, 600);
+    let size = 28, widths;
+    const measure = () => {
+      font('700', size); const nw = chain.map(t => x.measureText(t).width);
+      font('600', Math.round(size * 0.6), BODY); const dw = x.measureText(' def. ').width;
+      return { nw, dw, total: nw.reduce((a, b) => a + b, 0) + dw * (chain.length - 1) };
+    };
+    for (widths = measure(); widths.total > avail && size > 15; size -= 1) widths = measure();
+    if (widths.total <= avail) {
+      font('700', 13, BODY); x.letterSpacing = '2px';
+      text(`PATH TO AERIUS · ${p.aeriusNumber} STEP${p.aeriusNumber > 1 ? 'S' : ''}`, right, 112, C.muted, 'right');
+      x.letterSpacing = '0px';
+      let px = right - widths.total;
+      chain.forEach((t, i) => {
+        font('700', size); text(t, px, 150, i === chain.length - 1 ? C.yellow : C.text); px += widths.nw[i];
+        if (i < chain.length - 1) { font('600', Math.round(size * 0.6), BODY); text(' def. ', px, 148, C.muted); px += widths.dw; }
+      });
+    }
+  }
+
   // rating block
   font('700', 18, BODY); x.letterSpacing = '3px'; text('RATING', PAD, 262, C.muted); x.letterSpacing = '0px';
   font('800', 132); text(String(p.adjustedElo) + (p.provisional ? '?' : ''), PAD - 4, 380, p.provisional ? C.muted : C.yellow);
