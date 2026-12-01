@@ -1,0 +1,613 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>SFMelee · Abbey Admin</title>
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:ital,wght@0,400;0,600;0,700;0,800;1,700&family=Barlow:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+:root {
+  --green:#298e4e; --green-light:#32b060; --yellow:#e9bc4b;
+  --bg:#0d0d0d; --surface:#161616; --surface2:#1e1e1e; --surface3:#2a2a2a;
+  --border:#2a2a2a; --text:#f0f0f0; --text-muted:#888;
+  --win:#298e4e; --loss:#b03232; --radius:6px;
+}
+*{margin:0;padding:0;box-sizing:border-box;}
+body{font-family:'Barlow',sans-serif;background:var(--bg);color:var(--text);min-height:100vh;font-size:14px;}
+.header{background:var(--surface);border-bottom:2px solid var(--yellow);padding:0 24px;display:flex;align-items:center;height:52px;gap:16px;}
+.logo{font-family:'Barlow Condensed',sans-serif;font-weight:800;font-size:20px;}
+.logo span{color:var(--green);}
+.logo em{color:var(--yellow);font-style:normal;}
+.badge{background:var(--yellow);color:#000;font-size:10px;font-weight:800;padding:2px 7px;border-radius:3px;text-transform:uppercase;}
+.main{max-width:1200px;margin:0 auto;padding:24px;}
+.grid{display:grid;grid-template-columns:340px 1fr;gap:20px;}
+.card{background:var(--surface);border:1px solid var(--border);border-radius:var(--radius);padding:18px;}
+.card-title{font-family:'Barlow Condensed',sans-serif;font-weight:800;font-size:16px;text-transform:uppercase;color:var(--yellow);margin-bottom:14px;display:flex;align-items:center;gap:8px;}
+.stat-row{display:flex;justify-content:space-between;align-items:center;padding:6px 0;border-bottom:1px solid var(--surface2);font-size:13px;}
+.stat-row:last-child{border-bottom:none;}
+.stat-val{font-family:'Barlow Condensed',sans-serif;font-weight:700;font-size:15px;color:var(--yellow);}
+input[type=text],input[type=number]{background:var(--surface2);border:1px solid var(--border);color:var(--text);padding:8px 10px;border-radius:4px;font-family:'Barlow',sans-serif;font-size:13px;width:100%;}
+input:focus{outline:none;border-color:var(--green);}
+.btn{font-family:'Barlow Condensed',sans-serif;font-weight:700;font-size:14px;padding:9px 18px;border-radius:var(--radius);border:none;cursor:pointer;transition:opacity 0.15s;}
+.btn-green{background:var(--green);color:#fff;}
+.btn-yellow{background:var(--yellow);color:#000;}
+.btn-outline{background:transparent;border:1px solid var(--border);color:var(--text);}
+.btn:disabled{opacity:0.4;cursor:not-allowed;}
+.btn:not(:disabled):hover{opacity:0.85;}
+.status-bar{display:flex;align-items:center;gap:8px;font-size:12px;color:var(--text-muted);padding:8px 12px;background:var(--surface2);border-radius:4px;margin-bottom:14px;border:1px solid var(--border);}
+.dot{width:8px;height:8px;border-radius:50%;background:#555;}
+.dot.ok{background:var(--green);}
+.dot.err{background:var(--loss);}
+.dot.loading{background:var(--yellow);animation:pulse 0.8s infinite;}
+@keyframes pulse{0%,100%{opacity:1}50%{opacity:0.3}}
+table{width:100%;border-collapse:collapse;font-size:13px;}
+th{font-family:'Barlow Condensed',sans-serif;font-size:11px;text-transform:uppercase;color:var(--text-muted);padding:7px 10px;text-align:left;border-bottom:1px solid var(--border);}
+td{padding:7px 10px;border-bottom:1px solid #1a1a1a;}
+.w{color:var(--win);font-weight:700;}
+.l{color:var(--loss);}
+.new-player{color:var(--yellow);}
+.elo-gain{color:var(--green);font-weight:700;}
+.elo-loss{color:var(--loss);}
+.event-list{max-height:260px;overflow-y:auto;font-size:12px;}
+.event-row{display:flex;justify-content:space-between;padding:4px 0;border-bottom:1px solid var(--surface2);color:var(--text-muted);}
+.event-row strong{color:var(--text);font-weight:600;}
+#preview-wrap{margin-top:20px;}
+.tabs{display:flex;gap:2px;margin-bottom:16px;border-bottom:1px solid var(--border);}
+.tab{font-family:'Barlow Condensed',sans-serif;font-weight:700;font-size:13px;text-transform:uppercase;background:none;border:none;color:var(--text-muted);padding:8px 16px;cursor:pointer;border-bottom:3px solid transparent;}
+.tab.active{color:var(--yellow);border-bottom-color:var(--yellow);}
+.tab-panel{display:none;}.tab-panel.active{display:block;}
+.export-link{font-size:11px;color:var(--text-muted);cursor:pointer;text-decoration:underline;text-underline-offset:2px;}
+.export-link:hover{color:var(--text);}
+input[type=password]{background:var(--surface2);border:1px solid var(--border);color:var(--text);padding:8px 10px;border-radius:4px;font-family:'Barlow',sans-serif;font-size:13px;width:100%;}
+input[type=password]:focus{outline:none;border-color:var(--green);}
+.token-row{display:flex;gap:8px;align-items:center;}
+.token-saved{font-size:11px;color:var(--green);font-weight:700;display:none;}
+</style>
+</head>
+<body>
+
+<div class="header">
+  <div class="logo"><span>SF</span><em>Melee</em></div>
+  <div class="badge">Admin · Pull Tool</div>
+  <div id="db-status" style="margin-left:auto;font-size:12px;color:var(--text-muted)">Loading DB...</div>
+</div>
+
+<div class="main">
+  <div class="grid">
+
+    <div style="display:flex;flex-direction:column;gap:16px;">
+
+      <div class="card">
+        <div class="card-title">📦 Database Status</div>
+        <div class="stat-row"><span>Status</span><span class="dot loading" id="db-dot" style="display:inline-block"></span></div>
+        <div class="stat-row"><span>Latest Event</span><span class="stat-val" id="db-latest">—</span></div>
+        <div class="stat-row"><span>Latest Date</span><span class="stat-val" id="db-date">—</span></div>
+        <div class="stat-row"><span>Total Events</span><span class="stat-val" id="db-events">—</span></div>
+        <div class="stat-row"><span>Total Sets</span><span class="stat-val" id="db-sets">—</span></div>
+        <div class="stat-row"><span>Total Players</span><span class="stat-val" id="db-players">—</span></div>
+      </div>
+
+      <div class="card">
+        <div class="card-title">🔍 Known Events</div>
+        <div class="event-list" id="event-list">Loading...</div>
+      </div>
+
+      <div class="card">
+        <div class="card-title">🔑 API Token</div>
+        <div style="display:flex;flex-direction:column;gap:8px;">
+          <div>
+            <label style="font-size:11px;color:var(--text-muted);text-transform:uppercase;font-weight:700;display:block;margin-bottom:5px;">Abbey Save Token</label>
+            <div class="token-row">
+              <input type="password" id="token-input" placeholder="Enter token…" style="flex:1;" oninput="onTokenInput()">
+              <button class="btn btn-outline" onclick="saveToken()">Save</button>
+            </div>
+          </div>
+          <div style="display:flex;align-items:center;justify-content:space-between;">
+            <span class="token-saved" id="token-saved">✓ Saved</span>
+            <span id="token-status" style="font-size:11px;color:var(--text-muted);"></span>
+          </div>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-title">⬇️ Pull New Event</div>
+        <div style="display:flex;flex-direction:column;gap:10px;">
+          <div>
+            <label style="font-size:11px;color:var(--text-muted);text-transform:uppercase;font-weight:700;display:block;margin-bottom:5px;">start.gg Slug</label>
+            <input type="text" id="pull-slug" placeholder="abbey137">
+            <div style="font-size:11px;color:var(--text-muted);margin-top:4px;">e.g. abbey137 — or abbey-tavern-major-warmup-2025</div>
+          </div>
+          <div style="display:flex;gap:8px;">
+            <button class="btn btn-outline" onclick="checkSlug()">Check DB</button>
+            <button class="btn btn-green" onclick="fetchEvents()" id="btn-fetch-events">Find Events</button>
+          </div>
+
+          <!-- Event picker — shown after Find Events -->
+          <div id="event-picker" style="display:none;flex-direction:column;gap:6px;">
+            <label style="font-size:11px;color:var(--text-muted);text-transform:uppercase;font-weight:700;">Select Event</label>
+            <div id="event-picker-list"></div>
+            <button class="btn btn-green" onclick="pullFromStartGG()" id="btn-pull" disabled>Fetch Sets</button>
+          </div>
+
+          <div class="status-bar" id="pull-status" style="display:none;">
+            <div class="dot" id="pull-dot"></div>
+            <span id="pull-msg">—</span>
+          </div>
+        </div>
+      </div>
+
+    </div>
+
+    <div>
+      <div id="preview-placeholder" style="display:flex;align-items:center;justify-content:center;height:200px;color:var(--text-muted);font-size:14px;background:var(--surface);border:1px solid var(--border);border-radius:var(--radius);">
+        Pull an event to see a preview
+      </div>
+      <div id="preview-wrap" style="display:none;">
+        <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:16px;">
+          <div>
+            <div style="font-family:'Barlow Condensed',sans-serif;font-weight:800;font-size:22px;" id="preview-title">—</div>
+            <div style="font-size:12px;color:var(--text-muted)" id="preview-meta">—</div>
+          </div>
+          <div style="display:flex;flex-direction:column;align-items:flex-end;gap:6px;">
+            <button class="btn btn-yellow" onclick="commitToDB()" id="btn-commit" disabled>Commit to DB</button>
+            <span class="export-link" onclick="exportJSON()" id="export-link" style="display:none;">↓ Export JSON instead</span>
+          </div>
+        </div>
+
+        <div id="warning-box" style="display:none;background:rgba(176,50,50,0.1);border:1px solid var(--loss);border-radius:var(--radius);padding:10px 14px;margin-bottom:14px;font-size:13px;color:#e06060;"></div>
+
+        <div class="tabs">
+          <button class="tab active" id="tab-btn-sets" onclick="switchPreviewTab('sets')">Sets</button>
+          <button class="tab" id="tab-btn-elo" onclick="switchPreviewTab('elo')">ELO Changes</button>
+          <button class="tab" id="tab-btn-new" onclick="switchPreviewTab('new')">New Players</button>
+        </div>
+
+        <div class="tab-panel active" id="tab-sets">
+          <table><thead><tr><th>#</th><th>Winner</th><th>Loser</th><th>Round</th><th>Winner Δ</th><th>Loser Δ</th></tr></thead>
+          <tbody id="sets-body"></tbody></table>
+        </div>
+        <div class="tab-panel" id="tab-elo">
+          <table><thead><tr><th>Player</th><th>ELO Before</th><th>ELO After</th><th>Change</th><th>W</th><th>L</th></tr></thead>
+          <tbody id="elo-body"></tbody></table>
+        </div>
+        <div class="tab-panel" id="tab-new">
+          <div id="new-players-body" style="padding:10px 0;"></div>
+        </div>
+      </div>
+    </div>
+
+  </div>
+</div>
+
+<script>
+// ── Config ────────────────────────────────────────────────────────────────────
+const DATA_URL      = '/wp-content/uploads/abbey-data.json';
+const SAVE_URL      = '/abbey-save.php';
+
+function getToken() { return localStorage.getItem('abbey_token') || ''; }
+
+// ── ELO Engine ────────────────────────────────────────────────────────────────
+const K = 32;
+function expected(a, b) { return 1 / (1 + Math.pow(10, (b - a) / 400)); }
+function eloDelta(a, b, win) { return K * ((win ? 1 : 0) - expected(a, b)); }
+
+// ── State ─────────────────────────────────────────────────────────────────────
+let knownSlugs    = new Set();
+let pendingResult = null;
+
+// ── Init ──────────────────────────────────────────────────────────────────────
+window.addEventListener('DOMContentLoaded', () => { loadDB(); loadTokenUI(); });
+
+async function loadDB() {
+  try {
+    const res = await fetch(DATA_URL + '?t=' + Date.now(), { cache: 'no-store' });
+    if (!res.ok) throw new Error('HTTP ' + res.status);
+    window.ABBEY_INLINE_DATA = await res.json();
+    buildDBStatus();
+    buildEventList();
+  } catch(e) {
+    document.getElementById('db-dot').className = 'dot err';
+    document.getElementById('db-status').textContent = 'Failed to load DB';
+    document.getElementById('event-list').textContent = 'Error: ' + e.message;
+  }
+}
+
+function deepClone(obj) { return JSON.parse(JSON.stringify(obj)); }
+
+function buildDBStatus() {
+  const d = window.ABBEY_INLINE_DATA;
+  document.getElementById('db-dot').className    = 'dot ok';
+  document.getElementById('db-latest').textContent = d.last_event || '—';
+  document.getElementById('db-date').textContent   = d.last_date  || '—';
+  document.getElementById('db-status').textContent = 'DB loaded · ' + d.last_event;
+  const evts = new Set(d.sets.map(s => s.slug));
+  knownSlugs = evts;
+  document.getElementById('db-events').textContent  = evts.size;
+  document.getElementById('db-sets').textContent    = d.sets.length.toLocaleString();
+  document.getElementById('db-players').textContent = Object.keys(d.players).length;
+}
+
+function buildEventList() {
+  const d = window.ABBEY_INLINE_DATA;
+  const evtMap = {};
+  d.sets.forEach(s => {
+    if (!evtMap[s.slug]) evtMap[s.slug] = { event: s.event, date: s.date, sets: 0 };
+    evtMap[s.slug].sets++;
+  });
+  const sorted = Object.entries(evtMap).sort((a,b) => b[1].date.localeCompare(a[1].date));
+  document.getElementById('event-list').innerHTML = sorted.map(([, v]) =>
+    `<div class="event-row"><strong>${esc(v.event)}</strong><span>${v.sets} sets · ${v.date}</span></div>`
+  ).join('');
+}
+
+// ── Check Slug ────────────────────────────────────────────────────────────────
+function checkSlug() {
+  const slug = document.getElementById('pull-slug').value.trim();
+  if (!slug) return;
+  const match = slug.match(/^abbey(\d+)$/i);
+  const internal = match ? `melee-abbey-tavern-${match[1]}` : slug;
+  if (knownSlugs.has(internal) || knownSlugs.has(slug)) {
+    setPullStatus('err', `⚠️ Already in database (${internal})`);
+  } else {
+    setPullStatus('ok', `✓ Not in database — safe to pull`);
+  }
+}
+
+// ── Fetch Events (step 1) ─────────────────────────────────────────────────────
+async function fetchEvents() {
+  const slug = document.getElementById('pull-slug').value.trim();
+  if (!slug) { setPullStatus('err', 'Enter a slug first'); return; }
+
+  document.getElementById('btn-fetch-events').disabled = true;
+  document.getElementById('event-picker').style.display = 'none';
+  document.getElementById('btn-pull').disabled = true;
+  setPullStatus('loading', `Looking up events for ${slug}...`);
+
+  try {
+    const res  = await fetch(`/abbey-pull.php?slug=${encodeURIComponent(slug)}&action=discover`, { cache: 'no-store' });
+    const data = await res.json();
+    if (data.error) { setPullStatus('err', 'Error: ' + data.error); return; }
+
+    const events = data.events || [];
+    if (!events.length) { setPullStatus('err', 'No events found for this tournament'); return; }
+
+    const list = document.getElementById('event-picker-list');
+    list.innerHTML = events.map((ev, i) => `
+      <label style="display:flex;align-items:center;gap:10px;padding:8px 10px;background:var(--surface2);border:1px solid var(--border);border-radius:4px;cursor:pointer;">
+        <input type="radio" name="event-choice" value="${esc(String(ev.id))}" data-name="${esc(ev.name)}" ${i===0?'checked':''} style="accent-color:var(--green);">
+        <span style="flex:1;font-weight:600">${esc(ev.name)}</span>
+        <span style="font-size:11px;color:var(--text-muted)">${ev.numEntrants ?? '?'} entrants</span>
+      </label>`).join('');
+
+    document.getElementById('event-picker').style.display = 'flex';
+    document.getElementById('btn-pull').disabled = false;
+    setPullStatus('ok', `Found ${events.length} event${events.length>1?'s':''} — select one then click Fetch Sets`);
+  } catch(e) {
+    setPullStatus('err', 'Failed: ' + e.message);
+  } finally {
+    document.getElementById('btn-fetch-events').disabled = false;
+  }
+}
+
+// ── Pull (step 2) ─────────────────────────────────────────────────────────────
+async function pullFromStartGG() {
+  const slug = document.getElementById('pull-slug').value.trim();
+  if (!slug) { setPullStatus('err', 'Enter a slug first'); return; }
+
+  const chosen = document.querySelector('input[name="event-choice"]:checked');
+  if (!chosen) { setPullStatus('err', 'Select an event first'); return; }
+  const eventId = chosen.value;
+
+  document.getElementById('btn-pull').disabled   = true;
+  document.getElementById('btn-commit').disabled = true;
+  document.getElementById('export-link').style.display = 'none';
+  setPullStatus('loading', `Fetching sets for ${esc(chosen.dataset.name)}...`);
+  document.getElementById('preview-placeholder').style.display = 'flex';
+  document.getElementById('preview-wrap').style.display = 'none';
+
+  try {
+    const res  = await fetch(`/abbey-pull.php?slug=${encodeURIComponent(slug)}&event_id=${encodeURIComponent(eventId)}`, { cache: 'no-store' });
+    const data = await res.json();
+    if (data.error) { setPullStatus('err', 'API error: ' + data.error); return; }
+
+    setPullStatus('loading', `Got ${data.set_count} sets — computing ELO...`);
+    const result = computePreview(data);
+    pendingResult = result;
+    renderPreview(result);
+    setPullStatus('ok', `✓ ${data.set_count} sets loaded · ${result.newPlayers.length} new players · ready to commit`);
+    document.getElementById('btn-commit').disabled = false;
+    document.getElementById('export-link').style.display = 'inline';
+  } catch(e) {
+    setPullStatus('err', 'Fetch failed: ' + e.message);
+  } finally {
+    document.getElementById('btn-pull').disabled = false;
+  }
+}
+
+// ── ELO Computation ───────────────────────────────────────────────────────────
+function computePreview(apiData) {
+  const tournament = apiData.tournament;
+  const workingDB  = deepClone(window.ABBEY_INLINE_DATA);
+  const players    = workingDB.players;
+  const eloHist    = workingDB.elo;
+
+  // ELO is sequential/order-dependent — each delta depends on both players'
+  // *current* rating, so sets MUST be processed in completion order. The
+  // start.gg API does not guarantee bracket-query results come back in
+  // completed_at order (pools/side brackets resolve concurrently, results
+  // are often grouped by round/phase instead), so sort defensively here
+  // rather than trusting apiData.sets order. Ties fall back to array
+  // position (stable sort) so same-timestamp sets keep a deterministic order.
+  const timeKey = s => s.completed_at ?? s.date ?? '';
+  const newSets = (apiData.sets || [])
+    .map((s, i) => ({ s, i }))
+    .sort((a, b) => {
+      const ta = timeKey(a.s), tb = timeKey(b.s);
+      if (ta < tb) return -1;
+      if (ta > tb) return 1;
+      return a.i - b.i;
+    })
+    .map(x => x.s);
+
+  const eloBefore = {};
+  Object.keys(players).forEach(id => { eloBefore[id] = players[id].elo; });
+
+  const newPlayers  = [];
+  const setsWithElo = [];
+  const warnings    = [];
+
+  const internalSlug = newSets[0]?.slug || tournament.event_slug;
+  if (knownSlugs.has(internalSlug)) warnings.push(`Slug "${internalSlug}" already in DB — duplicate pull?`);
+
+  // If this batch's earliest set predates the DB's last recorded date, it's a
+  // historical backfill landing after later events were already committed.
+  // Sequential ELO (and the 6-month-baseline scan below) assumes each
+  // player's elo history is in chronological order across ALL commits, not
+  // just within this batch — an out-of-order backfill silently violates that
+  // and will skew both current ELO and 6-mo gain for everyone involved.
+  if (newSets.length && workingDB.last_date && timeKey(newSets[0]) < workingDB.last_date) {
+    warnings.push(`This batch starts ${newSets[0].date}, before the DB's last recorded date (${workingDB.last_date}) — backfilling older events after newer ones can miscalculate ELO. Review carefully before committing.`);
+  }
+
+  const knownSetIds = new Set(workingDB.sets.map(s => s.set_id).filter(Boolean));
+
+  newSets.forEach(s => {
+    [{id: s.winner_id, tag: s.winner_tag}, {id: s.loser_id, tag: s.loser_tag}].forEach(p => {
+      if (!players[p.id]) {
+        players[p.id] = { id: p.id, tag: p.tag, elo: 1500, six_month_gain: 0, elo_baseline: 1500 };
+        eloHist[p.id] = [];
+        newPlayers.push({ id: p.id, tag: p.tag });
+      }
+    });
+
+    if (knownSetIds.has(s.set_id)) { warnings.push(`Set ${s.set_id} already in DB — skipping`); return; }
+
+    const wElo = players[s.winner_id].elo;
+    const lElo = players[s.loser_id].elo;
+    const wD   = eloDelta(wElo, lElo, true);
+    const lD   = eloDelta(lElo, wElo, false);
+
+    players[s.winner_id].elo += wD;
+    players[s.loser_id].elo  += lD;
+
+    const entry = (result, pid, oppId, oppElo, myElo, d) => ({
+      date: s.date, completed_at: s.completed_at, event: tournament.name, result,
+      opponent_id: oppId, opponent_tag: players[oppId]?.tag || '',
+      elo_before: myElo, elo_after: myElo + d, elo_delta: d,
+      opponent_elo_before: oppElo, round: s.round
+    });
+
+    eloHist[s.winner_id].push(entry('win',  s.winner_id, s.loser_id,  lElo, wElo, wD));
+    eloHist[s.loser_id].push( entry('loss', s.loser_id,  s.winner_id, wElo, lElo, lD));
+    setsWithElo.push({...s, wEloBefore: wElo, lEloBefore: lElo, wDelta: wD, lDelta: lD});
+  });
+
+  newSets.forEach(s => {
+    if (!knownSetIds.has(s.set_id)) {
+      workingDB.sets.push({
+        set_id: s.set_id, event: tournament.name, slug: internalSlug,
+        tournament_number: 0, date: s.date, completed_at: s.completed_at,
+        round: s.round, winner_id: s.winner_id, winner_tag: s.winner_tag,
+        loser_id: s.loser_id, loser_tag: s.loser_tag,
+        winner_elo_before: eloBefore[s.winner_id] ?? 1500,
+        loser_elo_before:  eloBefore[s.loser_id]  ?? 1500,
+      });
+    }
+  });
+
+  const newLastDate = newSets.length > 0 ? newSets[newSets.length-1].date : workingDB.last_date;
+  const cutoff = new Date(newLastDate);
+  cutoff.setDate(cutoff.getDate() - 180);
+  const cutoffStr = cutoff.toISOString().slice(0,10);
+
+  Object.keys(players).forEach(pid => {
+    if (!eloHist[pid]?.length) return;
+    let baseline = 1500;
+    for (const h of eloHist[pid]) {
+      if (h.date <= cutoffStr) baseline = h.elo_after; else break;
+    }
+    players[pid].elo_baseline   = baseline;
+    players[pid].six_month_gain = players[pid].elo - baseline;
+  });
+
+  const involved  = new Set(newSets.flatMap(s => [s.winner_id, s.loser_id]));
+  const eloChanges = [...involved].map(pid => ({
+    id: pid, tag: players[pid].tag,
+    before: eloBefore[pid] ?? 1500, after: players[pid].elo,
+    change: players[pid].elo - (eloBefore[pid] ?? 1500),
+    wins:   newSets.filter(s => s.winner_id === pid).length,
+    losses: newSets.filter(s => s.loser_id  === pid).length,
+  })).sort((a,b) => b.change - a.change);
+
+  // Merge new placements from pull response into workingDB
+  if (!workingDB.placements) workingDB.placements = {};
+  if (apiData.standings && apiData.standings.length > 0) {
+    workingDB.placements[internalSlug] = apiData.standings;
+  }
+
+  workingDB.last_event   = tournament.name;
+  workingDB.last_date    = newLastDate;
+  workingDB.generated_at = new Date().toISOString();
+
+  return { tournament, setsWithElo, eloChanges, newPlayers, warnings, updatedDB: workingDB };
+}
+
+// ── Render Preview ────────────────────────────────────────────────────────────
+function renderPreview(r) {
+  document.getElementById('preview-placeholder').style.display = 'none';
+  document.getElementById('preview-wrap').style.display = 'block';
+  document.getElementById('preview-title').textContent = r.tournament.name;
+  document.getElementById('preview-meta').textContent  =
+    `${r.setsWithElo.length} sets · ${r.eloChanges.length} players affected · ${r.newPlayers.length} new`;
+
+  const wb = document.getElementById('warning-box');
+  if (r.warnings.length) {
+    wb.style.display = 'block';
+    wb.innerHTML = r.warnings.map(w => `<div>⚠️ ${esc(w)}</div>`).join('');
+  } else { wb.style.display = 'none'; }
+
+  document.getElementById('sets-body').innerHTML = r.setsWithElo.map((s,i) => `
+    <tr>
+      <td style="color:var(--text-muted)">${i+1}</td>
+      <td class="w">${esc(s.winner_tag)}</td>
+      <td class="l">${esc(s.loser_tag)}</td>
+      <td style="color:var(--text-muted);font-size:12px">${esc(s.round||'')}</td>
+      <td class="elo-gain">+${s.wDelta.toFixed(1)}</td>
+      <td class="elo-loss">${s.lDelta.toFixed(1)}</td>
+    </tr>`).join('');
+
+  document.getElementById('elo-body').innerHTML = r.eloChanges.map(p => {
+    const cls  = p.change > 0 ? 'elo-gain' : p.change < 0 ? 'elo-loss' : '';
+    const sign = p.change > 0 ? '+' : '';
+    return `<tr>
+      <td style="font-weight:600">${esc(p.tag)}</td>
+      <td>${p.before.toFixed(1)}</td><td>${p.after.toFixed(1)}</td>
+      <td class="${cls}">${sign}${p.change.toFixed(1)}</td>
+      <td class="w">${p.wins}</td><td class="l">${p.losses}</td>
+    </tr>`;
+  }).join('');
+
+  document.getElementById('new-players-body').innerHTML = r.newPlayers.length
+    ? `<table><thead><tr><th>Tag</th><th>start.gg ID</th><th>Starting ELO</th></tr></thead><tbody>
+        ${r.newPlayers.map(p => `<tr><td class="new-player">${esc(p.tag)}</td><td style="color:var(--text-muted);font-size:11px">${p.id}</td><td>1500</td></tr>`).join('')}
+       </tbody></table>`
+    : '<div style="color:var(--text-muted);padding:20px 0">No new players in this event</div>';
+
+  switchPreviewTab('sets');
+}
+
+function switchPreviewTab(name) {
+  ['sets','elo','new'].forEach(t => {
+    document.getElementById('tab-' + t).classList.toggle('active', t === name);
+    document.getElementById('tab-btn-' + t).classList.toggle('active', t === name);
+  });
+}
+
+// ── Commit to DB ──────────────────────────────────────────────────────────────
+async function commitToDB() {
+  if (!pendingResult) return;
+  const token = getToken();
+  if (!token) { setPullStatus('err', '⚠️ No token set — enter your API token first'); return; }
+  const btn = document.getElementById('btn-commit');
+  btn.disabled    = true;
+  btn.textContent = 'Saving...';
+  setPullStatus('loading', 'Writing to server...');
+
+  const out = buildExportObject(pendingResult.updatedDB);
+
+  try {
+    const res  = await fetch(SAVE_URL, {
+      method:  'POST',
+      headers: { 'Content-Type': 'application/json', 'X-Abbey-Token': token },
+      body:    JSON.stringify(out),
+    });
+    const data = await res.json();
+    if (data.error) throw new Error(data.error);
+
+    window.ABBEY_INLINE_DATA = out;
+    pendingResult = null;
+    buildDBStatus();
+    buildEventList();
+
+    btn.textContent      = '✓ Committed';
+    btn.style.background = 'var(--green)';
+    document.getElementById('export-link').style.display = 'none';
+    setPullStatus('ok', `✓ Saved · ${data.total_sets.toLocaleString()} total sets · ${data.total_players.toLocaleString()} players`);
+  } catch(e) {
+    setPullStatus('err', 'Save failed: ' + e.message);
+    btn.disabled         = false;
+    btn.textContent      = 'Commit to DB';
+    btn.style.background = '';
+  }
+}
+
+// ── Export JSON (fallback) ────────────────────────────────────────────────────
+function exportJSON() {
+  if (!pendingResult) return;
+  const out  = buildExportObject(pendingResult.updatedDB);
+  const blob = new Blob([JSON.stringify(out, null, 2)], { type: 'application/json' });
+  const url  = URL.createObjectURL(blob);
+  const a    = document.createElement('a');
+  a.href = url; a.download = 'abbey-data.json'; a.click();
+  URL.revokeObjectURL(url);
+}
+
+function buildExportObject(db) {
+  return {
+    generated_at:  db.generated_at,
+    last_date:     db.last_date,
+    last_event:    db.last_event,
+    total_sets:    db.sets.length,
+    total_players: Object.keys(db.players).length,
+    sets:          db.sets,
+    players:       db.players,
+    elo:           db.elo,
+    placements:    db.placements || {},
+  };
+}
+
+// ── Token UI ──────────────────────────────────────────────────────────────────
+function loadTokenUI() {
+  const stored = localStorage.getItem('abbey_token');
+  if (stored) {
+    document.getElementById('token-input').value = stored;
+    document.getElementById('token-status').textContent = 'Token loaded from storage';
+    document.getElementById('token-saved').style.display = 'inline';
+  } else {
+    document.getElementById('token-status').textContent = 'No token saved';
+  }
+}
+
+function onTokenInput() {
+  document.getElementById('token-saved').style.display = 'none';
+  document.getElementById('token-status').textContent = '';
+}
+
+function saveToken() {
+  const val = document.getElementById('token-input').value.trim();
+  if (!val) {
+    localStorage.removeItem('abbey_token');
+    document.getElementById('token-status').textContent = 'Token cleared';
+    document.getElementById('token-saved').style.display = 'none';
+    return;
+  }
+  localStorage.setItem('abbey_token', val);
+  document.getElementById('token-saved').style.display = 'inline';
+  document.getElementById('token-status').textContent = 'Saved to localStorage';
+}
+
+// ── Utils ─────────────────────────────────────────────────────────────────────
+function setPullStatus(state, msg) {
+  document.getElementById('pull-status').style.display = 'flex';
+  document.getElementById('pull-dot').className  = 'dot ' + state;
+  document.getElementById('pull-msg').textContent = msg;
+}
+
+function esc(s) {
+  return (s||'').toString()
+    .replace(/&/g,'&amp;').replace(/</g,'&lt;')
+    .replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+}
+</script>
+</body>
+</html>
