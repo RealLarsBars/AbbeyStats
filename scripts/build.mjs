@@ -9,7 +9,7 @@ const PROVISIONAL_RD = 110;     // same cut-off Lichess uses for the "?" mark
 const GAIN_WINDOW_DAYS = 180;
 const UPSET_MAX_PROB = 0.35;    // winner had at most this chance to win...
 const UPSET_MAX_RD = 150;       // ...and both ratings were reasonably settled
-const UPSET_GRACE_SETS = 15;    // ...and both had played this many sets before it
+const UPSET_GRACE_SETS = 5;     // ...and both had played this many sets before it
 
 const out = process.argv[2] || 'dist/abbey-data.json';
 const events = JSON.parse(readFileSync('data/events.json', 'utf8'));
