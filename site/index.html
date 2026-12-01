@@ -278,12 +278,12 @@ function expandData(data) {
   const ev = Object.fromEntries((data.events || []).map(e => [e.slug, e]));
   const tag = id => data.players[id]?.tag || id;
   const elo = {};
-  const sets = data.sets.map(([id, slug, t, round, w, l, wb, lb, wd, ld, p, u]) => {
+  const sets = data.sets.map(([id, slug, t, round, w, l, wb, lb, wd, ld, p, u, rt]) => {
     const e = ev[slug] || { name: slug, number: 0 };
     const s = { set_id: id, event: e.name, slug, tournament_number: e.number || 0,
       date: t.slice(0, 10), completed_at: t, round: round || '',
       winner_id: w, winner_tag: tag(w), loser_id: l, loser_tag: tag(l),
-      winner_elo_before: wb, loser_elo_before: lb, winner_win_prob: p, upset: !!u };
+      winner_elo_before: wb, loser_elo_before: lb, winner_win_prob: p, upset: !!u, rated: rt == null ? true : !!rt };
     const add = (me, opp, before, d, oppBefore, res) => (elo[me] ??= []).push({
       date: s.date, completed_at: t, event: e.name, result: res, opponent_id: opp,
       opponent_tag: tag(opp), elo_before: before, elo_after: Math.round((before + d) * 100) / 100,
@@ -350,9 +350,9 @@ function processJSON(data) {
     // myChance: this player's chance to win going in (from the build, when present)
     const wp = s.winner_win_prob ?? null;
     players[wId].history.push({res:'W',opp:lId,event:s.event,slug:s.slug||s.event,date:s.date,round:s.round||'',eloDelta:wDelta,
-      oppEloThen:s.loser_elo_before ?? null, myChance:wp});
+      oppEloThen:s.loser_elo_before ?? null, myChance:wp, rated:s.rated !== false});
     players[lId].history.push({res:'L',opp:wId,event:s.event,slug:s.slug||s.event,date:s.date,round:s.round||'',eloDelta:lDelta,
-      oppEloThen:s.winner_elo_before ?? null, myChance:wp == null ? null : 1 - wp});
+      oppEloThen:s.winner_elo_before ?? null, myChance:wp == null ? null : 1 - wp, rated:s.rated !== false});
     players[wId].abbeys.add(s.slug||s.event);
     players[lId].abbeys.add(s.slug||s.event);
     masterMatches.push({winner:wId,loser:lId,date:s.date,event:s.event,slug:s.slug||s.event,round:s.round||''});
@@ -770,16 +770,17 @@ function renderProfile() {
   
   // Best wins: the wins where this player had the worst odds going in.
   // Worst losses: the losses where they had the best odds. Odds come from both
-  // ratings at the time (and how settled they were), not today's ratings.
+  // ratings at the time, not today's ratings. Only sets where both ratings had
+  // settled count, so beating someone on their first night isn't a "best win".
   const chanceOf = h => h.myChance ?? winChance(0, 0, 0, 0);
   let bestWins = []; let seenBW = new Set();
   p.history
-    .filter(h => h.res === 'W' && players[h.opp] && players[h.opp].abbeys.size >= 3)
+    .filter(h => h.res === 'W' && h.rated && players[h.opp] && players[h.opp].abbeys.size >= 3)
     .sort((a,b) => chanceOf(a) - chanceOf(b))
     .forEach(h => { if (!seenBW.has(h.opp) && bestWins.length < 4) { seenBW.add(h.opp); bestWins.push(h); } });
 
   let worstLosses = []; let seenWL = new Set();
-  p.history.filter(h => h.res === 'L' && players[h.opp] && players[h.opp].abbeys.size >= 3)
+  p.history.filter(h => h.res === 'L' && h.rated && players[h.opp] && players[h.opp].abbeys.size >= 3)
            .sort((a,b) => chanceOf(b) - chanceOf(a))
            .forEach(h => { if (!seenWL.has(h.opp) && worstLosses.length < 4) { seenWL.add(h.opp); worstLosses.push(h); } });
   const eventLine = h => `<div style="font-size:11px;color:var(--text-muted);cursor:pointer" onclick="switchTab('events');document.getElementById('events-filter').value='${esc(h.slug||'')}';filterEvents();">${esc(h.event)}${h.round ? ' · ' + esc(h.round) : ''}</div>`;

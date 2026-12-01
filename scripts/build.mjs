@@ -101,9 +101,14 @@ for (const { slug, sets } of eventOrder) {
     const date = s.completed_at.slice(0, 10);
     const wB = running[s.winner_id], lB = running[s.loser_id];
     const wPre = pre[s.winner_id], lPre = pre[s.loser_id];
-    const prob = winProbability(wPre, lPre);
-    const upset = prob <= UPSET_MAX_PROB && wPre.rd <= UPSET_MAX_RD && lPre.rd <= UPSET_MAX_RD
+    // Odds from the ratings shown for this set (each player's running number
+    // that night), with the uncertainty they walked in with.
+    const prob = winProbability({ rating: wB, rd: wPre.rd }, { rating: lB, rd: lPre.rd });
+    // "Rated": both players' ratings had settled, so the odds mean something.
+    // Only these sets count as upsets, best wins or worst losses.
+    const rated = wPre.rd <= UPSET_MAX_RD && lPre.rd <= UPSET_MAX_RD
       && stats[s.winner_id].sets >= UPSET_GRACE_SETS && stats[s.loser_id].sets >= UPSET_GRACE_SETS;
+    const upset = rated && prob <= UPSET_MAX_PROB;
     const wD = gameDelta.get(s.winner_id + '|' + s.set_id), lD = gameDelta.get(s.loser_id + '|' + s.set_id);
     const entry = (before, d, oppBefore, oppId, oppTag, res) => ({
       date, completed_at: s.completed_at, event: ev.name, result: res,
@@ -118,7 +123,7 @@ for (const { slug, sets } of eventOrder) {
       date, completed_at: s.completed_at, round: s.round,
       winner_id: s.winner_id, winner_tag: s.winner_tag, loser_id: s.loser_id, loser_tag: s.loser_tag,
       winner_elo_before: round2(wB), loser_elo_before: round2(lB),
-      winner_win_prob: Math.round(prob * 1000) / 1000, upset,
+      winner_win_prob: Math.round(prob * 1000) / 1000, upset, rated,
       winner_delta: round2(wD), loser_delta: round2(lD),
     });
     running[s.winner_id] += wD; running[s.loser_id] += lD;
@@ -184,9 +189,10 @@ const data = {
   events: usedEvents,
   players,
   // [set_id, slug, completed_at, round, winner, loser, winner rating before,
-  //  loser rating before, winner change, loser change, winner's win chance, upset]
+  //  loser rating before, winner change, loser change, winner's win chance, upset,
+  //  rated (both ratings settled)]
   sets: outSets.map(x => [x.set_id, x.slug, x.completed_at, x.round, x.winner_id, x.loser_id,
-    x.winner_elo_before, x.loser_elo_before, x.winner_delta, x.loser_delta, x.winner_win_prob, x.upset ? 1 : 0]),
+    x.winner_elo_before, x.loser_elo_before, x.winner_delta, x.loser_delta, x.winner_win_prob, x.upset ? 1 : 0, x.rated ? 1 : 0]),
   placements,
 };
 function linkedTagOf(id) { return players[id]?.tag ?? id; }
