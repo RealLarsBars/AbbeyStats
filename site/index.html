@@ -397,7 +397,8 @@ function loadAndParse() {
     try { processJSON(window.ABBEY_INLINE_DATA); } catch(e) { setStatus('err', 'Parse error: '+e.message); console.error(e); }
     return;
   }
-  const sources = ['/wp-content/uploads/abbey-data.json', '/abbey-data.json'];
+  // WordPress location first, then next to the page (GitHub Pages / any static host).
+  const sources = ['/wp-content/uploads/abbey-data.json', 'abbey-data.json', '/abbey-data.json'];
   function tryNext(i) {
     if (i >= sources.length) { setStatus('err', 'All data sources failed'); return; }
     fetch(sources[i] + '?_=' + Date.now(), { cache: 'no-store' })

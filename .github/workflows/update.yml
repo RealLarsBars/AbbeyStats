@@ -23,6 +23,8 @@ on:
 
 permissions:
   contents: write
+  pages: write
+  id-token: write
 
 concurrency:
   group: abbey-update
@@ -99,3 +101,32 @@ jobs:
           name: abbey-data
           path: dist/abbey-data.json
           retention-days: 30
+
+      # Also publish the page + data to GitHub Pages (needs Pages turned on,
+      # source "GitHub Actions"). Skipped quietly if Pages isn't set up.
+      - name: Prepare GitHub Pages site
+        if: steps.gate.outputs.run == 'true'
+        run: |
+          mkdir -p _site
+          cp site/index.html _site/index.html
+          cp dist/abbey-data.json _site/abbey-data.json
+
+      - uses: actions/upload-pages-artifact@v3
+        if: steps.gate.outputs.run == 'true'
+        with:
+          path: _site
+
+    outputs:
+      ran: ${{ steps.gate.outputs.run }}
+
+  pages:
+    needs: update
+    if: needs.update.outputs.ran == 'true'
+    runs-on: ubuntu-latest
+    continue-on-error: true
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}
+    steps:
+      - id: deploy
+        uses: actions/deploy-pages@v4
