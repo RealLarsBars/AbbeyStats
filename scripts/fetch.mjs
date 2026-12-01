@@ -2,6 +2,7 @@
 //
 //   node scripts/fetch.mjs --next             new weeklies after the newest one we have
 //   node scripts/fetch.mjs --range 1-167      weeklies abbey1 .. abbey167
+//   node scripts/fetch.mjs --missing-placements   standings for events that have none yet
 //   node scripts/fetch.mjs --extras           every tournament listed in data/extra-events.json
 //   node scripts/fetch.mjs abbey168 the-big-abbey-3   specific short slugs / tournament slugs
 //   node scripts/fetch.mjs abbey137/event/melee-singles-7-30-start   force one event
@@ -25,6 +26,8 @@ const writeRows = (p, rows) =>
 const events = readJSON('data/events.json');
 const sets = readJSON('data/sets.json');
 const extras = readJSON('data/extra-events.json');
+let placements = {};
+try { placements = readJSON('data/placements.json'); } catch {}
 
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 async function gql(query, variables) {
@@ -67,6 +70,30 @@ const SETS = `query($id: ID!, $page: Int!) {
     }
   }
 }`;
+
+const STANDINGS = `query($slug: String!, $page: Int!) {
+  event(slug: $slug) {
+    standings(query: { page: $page, perPage: 64 }) {
+      pageInfo { totalPages }
+      nodes { placement entrant { participants { gamerTag player { id } user { id } } } }
+    }
+  }
+}`;
+
+// Final standings for one start.gg event slug ("tournament/x/event/y").
+async function fetchStandings(eventSlug) {
+  const rows = [];
+  for (let page = 1, total = 1; page <= total; page++) {
+    const { event } = await gql(STANDINGS, { slug: eventSlug, page });
+    if (!event) break;
+    total = event.standings.pageInfo.totalPages || 0;
+    for (const n of event.standings.nodes) {
+      const p = playerId(n.entrant);
+      if (p && n.placement) rows.push({ placing: n.placement, player_id: p.id, player_tag: p.tag });
+    }
+  }
+  return rows;
+}
 
 // The event to count: the Melee event with the most entrants, leaving out
 // doubles/teams (those sets aren't 1v1). A specific event can be forced with
@@ -138,6 +165,7 @@ async function fetchOne(arg) {
   for (let k = sets.length - 1; k >= 0; k--) if (sets[k].event === slug) sets.splice(k, 1);
   sets.push(...rows.map(r => ({ ...r, event: slug })));
   if (!weekly && !extras.includes(shortSlug)) extras.push(shortSlug);
+  placements[slug] = await fetchStandings(ev.slug);
   console.log(`${shortSlug}: ${record.name}, ${record.date}, ${rows.length} sets`);
   return 'added';
 }
@@ -155,6 +183,14 @@ if (args[0] === '--next') {
 } else if (args[0] === '--range') {
   const [from, to] = args[1].split('-').map(Number);
   for (let n = from; n <= to; n++) await run(`abbey${n}`);
+} else if (args[0] === '--missing-placements') {
+  // Standings for events we have sets for but no placements yet.
+  for (const e of events) {
+    if (placements[e.slug]?.length || !e.startgg_event) continue;
+    placements[e.slug] = await fetchStandings(e.startgg_event);
+    console.log(`${e.startgg}: ${placements[e.slug].length} placements`);
+    added++;
+  }
 } else if (args[0] === '--extras') {
   for (const slug of [...extras]) await run(slug);
 } else {
@@ -169,5 +205,7 @@ events.sort((a, b) => a.date.localeCompare(b.date) || (a.number ?? 0) - (b.numbe
 sets.sort((a, b) => a.completed_at.localeCompare(b.completed_at));
 writeRows('data/events.json', events);
 writeRows('data/sets.json', sets);
+writeFileSync('data/placements.json', '{\n' + Object.keys(placements).sort().map(k =>
+  JSON.stringify(k) + ': [\n' + placements[k].map(r => '  ' + JSON.stringify(r)).join(',\n') + '\n]').join(',\n') + '\n}\n');
 writeFileSync('data/extra-events.json', JSON.stringify(extras, null, 2) + '\n');
 console.log(`done: ${added} event(s) added or refreshed`);

@@ -10,6 +10,9 @@ data/
   events.json   every Abbey event we track: slug, name, date, weekly number, kind
   sets.json     every set ever played, raw results only (no ratings)
   extra-events.json  non-weekly start.gg slugs to include (Big Abbeys, Major Warmups)
+  placements.json    final standings per event, from start.gg
+  aliases.json       merges ids that are one person (unlinked entries, alt accounts)
+  tag-overrides.json display name fixes, e.g. accounts now shown as "Deleted User"
 scripts/
   fetch.mjs     pulls results from start.gg into data/
   glicko2.mjs   the rating math

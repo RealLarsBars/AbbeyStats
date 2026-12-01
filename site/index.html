@@ -409,6 +409,12 @@ function loadAndParse() {
   tryNext(0);
 }
 
+// "8% chance" label for an upset (the winner's odds going into the set).
+function upsetPct(p) {
+  const pct = p * 100;
+  return (pct < 1 ? '<1' : Math.round(pct)) + '% chance';
+}
+
 function processJSON(data) {
   masterMatches=[]; allMatches=[]; players={}; playerNames=[];
   idToMainTag={}; latestTagDate={}; upsets=[];
@@ -467,13 +473,19 @@ function processJSON(data) {
     players[id].provisional = p.provisional ?? (players[id].sets < 10);
   });
 
+  // Upsets: the build marks a set as an upset when the winner had a 35% chance
+  // or less going in (from both ratings and how settled they were). Older data
+  // without that falls back to "beat someone rated 50+ higher".
   (data.sets || []).forEach(s => {
     const wElo = s.winner_elo_before ?? 1500;
     const lElo = s.loser_elo_before  ?? 1500;
-    const diff = lElo - wElo;
-    if (diff > 50)
-      upsets.push({w:s.winner_id, l:s.loser_id, diff:Math.round(diff), date:s.date, slug:s.slug||s.event});
+    const diff = Math.round(lElo - wElo);
+    const isUpset = s.upset ?? (diff > 50);
+    if (!isUpset) return;
+    const prob = s.winner_win_prob ?? 1 / (1 + Math.pow(10, diff / 400));
+    upsets.push({w:s.winner_id, l:s.loser_id, diff, prob, round:s.round||'', date:s.date, slug:s.slug||s.event});
   });
+  upsets.sort((a,b) => a.prob - b.prob);
 
   playerNames = Object.keys(players);
   playerNames.sort((a,b) => players[b].adjustedElo - players[a].adjustedElo);
@@ -487,7 +499,10 @@ function processJSON(data) {
     }
   });
 
-  const aId = playerNames.find(id => (idToMainTag[id]||'').toLowerCase()==='aerius');
+  // The Aerius id: the "aerius" tag with the most sets (guards against a stray
+  // second profile with the same tag grabbing the 0).
+  const aId = playerNames.filter(id => (idToMainTag[id]||'').toLowerCase()==='aerius')
+    .sort((a,b) => players[b].sets - players[a].sets)[0];
   if (aId && players[aId]) {
     players[aId].aeriusNumber=0; players[aId].aeriusParent=null;
     const winGraph={};
@@ -826,10 +841,10 @@ function renderLeaderboards() {
 
   try {
     var topUp = upsets.filter(function(u){return players[u.w]&&players[u.l]&&players[u.w].abbeys.size>=5&&players[u.l].abbeys.size>=5;})
-      .sort(function(a,b){return b.diff-a.diff;}).slice(0,5);
+      .sort(function(a,b){return a.prob-b.prob;}).slice(0,5);
     lb.innerHTML += lbCard('⚡ Biggest Upsets', topUp.map(function(u){
       var wl=esc(idToMainTag[u.w]||u.w), ll=esc(idToMainTag[u.l]||u.l);
-      return `<div class="matchup-row"><span><span onclick="goToProfile('${wl}')" class="player-name-cell">${wl}</span> <span style="color:var(--text-muted)">def.</span> <span onclick="goToProfile('${ll}')" class="player-name-cell">${ll}</span></span><span style="color:var(--yellow)">+${u.diff}</span></div>`;
+      return `<div class="matchup-row"><span><span onclick="goToProfile('${wl}')" class="player-name-cell">${wl}</span> <span style="color:var(--text-muted)">def.</span> <span onclick="goToProfile('${ll}')" class="player-name-cell">${ll}</span></span><span style="color:var(--yellow)" title="${u.diff > 0 ? '+' + u.diff + ' rating gap' : ''}">${upsetPct(u.prob)}</span></div>`;
     }).join(''));
   } catch(e){console.error('lb upsets:',e);}
 }
@@ -918,7 +933,7 @@ function renderProfile() {
         <div style="padding:12px 20px;flex:1;min-width:100px;">
           <div style="font-size:10px;text-transform:uppercase;font-weight:700;color:var(--text-muted);margin-bottom:3px">Aerius Number</div>
           <div style="font-family:'Barlow Condensed',sans-serif;font-weight:800;font-size:24px;">${anDisplay}</div>
-          ${p.aeriusNumber > 0 && p.aeriusNumber !== Infinity ? `<div style="font-size:11px;color:var(--text-muted)">degrees from top</div>` : p.aeriusNumber === 0 ? `<div style="font-size:11px;color:var(--yellow)">Top player</div>` : `<div style="font-size:11px;color:var(--text-muted)">hasn't beaten Aerius chain</div>`}
+          ${p.aeriusNumber > 0 && p.aeriusNumber !== Infinity ? `<div style="font-size:11px;color:var(--text-muted)">degrees from top</div>` : p.aeriusNumber === 0 ? `<div style="font-size:11px;color:var(--yellow)">The man himself</div>` : `<div style="font-size:11px;color:var(--text-muted)">hasn't beaten Aerius chain</div>`}
         </div>
       </div>
     </div>
@@ -1089,7 +1104,7 @@ function renderEvents(filterSlug) {
     // Upsets for this event from the global upsets list
     const eventUpsets = upsets
       .filter(u => u.slug === ev.slug)
-      .sort((a,b) => b.diff - a.diff)
+      .sort((a,b) => a.prob - b.prob)
       .slice(0, 5);
 
     const top8Html = top8.length
@@ -1111,7 +1126,8 @@ function renderEvents(filterSlug) {
             <span class="player-name-cell" style="color:var(--green);font-size:14px" onclick="goToProfile('${wl}')">${wl}</span>
             <span style="color:var(--text-muted);font-size:12px">def.</span>
             <span class="player-name-cell" style="font-size:14px" onclick="goToProfile('${ll}')">${ll}</span>
-            <span style="margin-left:auto;font-family:'Barlow Condensed',sans-serif;font-weight:700;color:var(--yellow)">+${u.diff}</span>
+            ${u.round ? `<span style="font-size:11px;color:var(--text-muted)">${esc(u.round)}</span>` : ''}
+            <span style="margin-left:auto;font-family:'Barlow Condensed',sans-serif;font-weight:700;color:var(--yellow)" title="+${u.diff} rating gap">${upsetPct(u.prob)}</span>
           </div>`;
         }).join('')
       : '<div style="color:var(--text-muted);font-size:13px;padding:8px 0">No notable upsets</div>';

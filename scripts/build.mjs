@@ -1,16 +1,29 @@
 // Rebuild the site's abbey-data.json from data/events.json + data/sets.json.
 // Usage: node scripts/build.mjs [outFile]   (default dist/abbey-data.json)
 
-import { readFileSync, writeFileSync, mkdirSync } from 'node:fs';
+import { readFileSync, writeFileSync, mkdirSync, existsSync } from 'node:fs';
 import { dirname } from 'node:path';
-import { DEFAULTS, newPlayer, ageRd, updatePeriod } from './glicko2.mjs';
+import { DEFAULTS, newPlayer, ageRd, updatePeriod, winProbability } from './glicko2.mjs';
 
 const PROVISIONAL_RD = 110;     // same cut-off Lichess uses for the "?" mark
 const GAIN_WINDOW_DAYS = 180;
+const UPSET_MAX_PROB = 0.35;    // winner had at most this chance to win...
+const UPSET_MAX_RD = 150;       // ...and both ratings were reasonably settled
 
 const out = process.argv[2] || 'dist/abbey-data.json';
 const events = JSON.parse(readFileSync('data/events.json', 'utf8'));
-const rawSets = JSON.parse(readFileSync('data/sets.json', 'utf8'));
+const readOpt = (p, dflt) => (existsSync(p) ? JSON.parse(readFileSync(p, 'utf8')) : dflt);
+
+// aliases.json merges ids that are the same person: start.gg entries not linked
+// to an account, and people with several accounts that the old site merged.
+const aliases = readOpt('data/aliases.json', {});
+const canon = id => aliases[id] ?? id;
+const rawSets = JSON.parse(readFileSync('data/sets.json', 'utf8'))
+  .map(s => ({ ...s, winner_id: canon(s.winner_id), loser_id: canon(s.loser_id) }));
+const rawPlacements = readOpt('data/placements.json', {});
+// tag-overrides.json fixes display names, e.g. accounts start.gg now shows as "Deleted User".
+const tagOverrides = readOpt('data/tag-overrides.json', {});
+const isRealTag = t => t && !/^deleted user$/i.test(t.trim());
 const eventBySlug = Object.fromEntries(events.map(e => [e.slug, e]));
 
 // Each event is one Glicko-2 rating period: everyone's rating moves once,
@@ -39,7 +52,7 @@ for (const { slug, sets } of eventOrder) {
     for (const [id, tag] of [[s.winner_id, s.winner_tag], [s.loser_id, s.loser_tag]]) {
       stats[id] ??= { id, tag, wins: 0, losses: 0, sets: 0, events: new Set() };
       history[id] ??= [];
-      stats[id].tag = tag;               // latest tag wins
+      if (isRealTag(tag) || !isRealTag(stats[id].tag)) stats[id].tag = tag;   // latest real tag wins
       stats[id].events.add(slug);
       if (!pre[id]) {
         r[id] ??= newPlayer();
@@ -63,6 +76,9 @@ for (const { slug, sets } of eventOrder) {
   for (const s of sets) {
     const date = s.completed_at.slice(0, 10);
     const wB = running[s.winner_id], lB = running[s.loser_id];
+    const wPre = pre[s.winner_id], lPre = pre[s.loser_id];
+    const prob = winProbability(wPre, lPre);
+    const upset = prob <= UPSET_MAX_PROB && wPre.rd <= UPSET_MAX_RD && lPre.rd <= UPSET_MAX_RD;
     const wD = gameDelta.get(s.winner_id + '|' + s.set_id), lD = gameDelta.get(s.loser_id + '|' + s.set_id);
     const entry = (before, d, oppBefore, oppId, oppTag, res) => ({
       date, completed_at: s.completed_at, event: ev.name, result: res,
@@ -77,6 +93,7 @@ for (const { slug, sets } of eventOrder) {
       date, completed_at: s.completed_at, round: s.round,
       winner_id: s.winner_id, winner_tag: s.winner_tag, loser_id: s.loser_id, loser_tag: s.loser_tag,
       winner_elo_before: round2(wB), loser_elo_before: round2(lB),
+      winner_win_prob: Math.round(prob * 1000) / 1000, upset,
     });
     running[s.winner_id] += wD; running[s.loser_id] += lD;
     stats[s.winner_id].wins++; stats[s.winner_id].sets++;
@@ -99,11 +116,29 @@ for (const [id, st] of Object.entries(stats)) {
   let baseline = DEFAULTS.rating;
   for (const h of history[id]) { if (h.date <= cutoff) baseline = h.elo_after; else break; }
   players[id] = {
-    id, tag: st.tag, wins: st.wins, losses: st.losses, sets: st.sets,
+    id, tag: tagOverrides[id] ?? st.tag, wins: st.wins, losses: st.losses, sets: st.sets,
     abbey_count: st.events.size,
     elo: round2(r[id].rating), rd: round2(rd), provisional: rd > PROVISIONAL_RD,
     elo_baseline: baseline, six_month_gain: round2(r[id].rating - baseline),
   };
+}
+
+// Placements: start.gg standings per event, with each player's set record there.
+const placements = {};
+for (const [slug, rows] of Object.entries(rawPlacements)) {
+  if (!eventBySlug[slug]) continue;
+  const rec = {};
+  for (const s of setsByEvent[slug] || []) {
+    (rec[s.winner_id] ??= [0, 0])[0]++;
+    (rec[s.loser_id] ??= [0, 0])[1]++;
+  }
+  placements[slug] = rows.map(p => {
+    const id = canon(p.player_id);
+    return {
+      placing: p.placing, player_id: id, player_tag: players[id]?.tag ?? p.player_tag,
+      set_wins: rec[id]?.[0] ?? 0, set_losses: rec[id]?.[1] ?? 0,
+    };
+  }).sort((a, b) => a.placing - b.placing);
 }
 
 const data = {
@@ -116,6 +151,7 @@ const data = {
   sets: outSets,
   players,
   elo: history,
+  placements,
 };
 mkdirSync(dirname(out), { recursive: true });
 writeFileSync(out, JSON.stringify(data));
