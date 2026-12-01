@@ -1,0 +1,122 @@
+// Rebuild the site's abbey-data.json from data/events.json + data/sets.json.
+// Usage: node scripts/build.mjs [outFile]   (default dist/abbey-data.json)
+
+import { readFileSync, writeFileSync, mkdirSync } from 'node:fs';
+import { dirname } from 'node:path';
+import { DEFAULTS, newPlayer, ageRd, updatePeriod } from './glicko2.mjs';
+
+const PROVISIONAL_RD = 110;     // same cut-off Lichess uses for the "?" mark
+const GAIN_WINDOW_DAYS = 180;
+
+const out = process.argv[2] || 'dist/abbey-data.json';
+const events = JSON.parse(readFileSync('data/events.json', 'utf8'));
+const rawSets = JSON.parse(readFileSync('data/sets.json', 'utf8'));
+const eventBySlug = Object.fromEntries(events.map(e => [e.slug, e]));
+
+// Each event is one Glicko-2 rating period: everyone's rating moves once,
+// using the ratings they all had walking in. Events are played back in date
+// order, and sets within an event in completion order (for the per-set history).
+const byTime = (a, b) => (a.completed_at < b.completed_at ? -1 : a.completed_at > b.completed_at ? 1 : 0);
+const setsByEvent = {};
+for (const s of rawSets) {
+  if (!eventBySlug[s.event]) throw new Error(`set ${s.set_id} points at unknown event ${s.event}`);
+  (setsByEvent[s.event] ??= []).push(s);
+}
+const eventOrder = Object.keys(setsByEvent)
+  .map(slug => ({ slug, sets: setsByEvent[slug].sort(byTime) }))
+  .sort((a, b) => byTime(a.sets[0], b.sets[0]));
+
+const r = {}, stats = {}, history = {}, outSets = [];
+const round2 = x => Math.round(x * 100) / 100;
+
+for (const { slug, sets } of eventOrder) {
+  const ev = eventBySlug[slug];
+  const when = Date.parse(sets[0].completed_at.slice(0, 10) + 'T00:00:00Z');
+
+  // Walk-in ratings, with uncertainty grown for weeks missed.
+  const pre = {}, games = {};
+  for (const s of sets) {
+    for (const [id, tag] of [[s.winner_id, s.winner_tag], [s.loser_id, s.loser_tag]]) {
+      stats[id] ??= { id, tag, wins: 0, losses: 0, sets: 0, events: new Set() };
+      history[id] ??= [];
+      stats[id].tag = tag;               // latest tag wins
+      stats[id].events.add(slug);
+      if (!pre[id]) {
+        r[id] ??= newPlayer();
+        pre[id] = { ...r[id], rd: ageRd(r[id], when) };
+        games[id] = [];
+      }
+    }
+    games[s.winner_id].push({ opp: pre[s.loser_id], score: 1, s });
+    games[s.loser_id].push({ opp: pre[s.winner_id], score: 0, s });
+  }
+
+  const post = {}, gameDelta = new Map();
+  for (const id of Object.keys(pre)) {
+    post[id] = updatePeriod(pre[id], games[id]);
+    games[id].forEach((gm, i) => gameDelta.set(id + '|' + gm.s.set_id, post[id].perGame[i]));
+  }
+
+  // Per-set history: each set's share of the night's change, applied in the
+  // order the sets finished, so the running number ends on the new rating.
+  const running = Object.fromEntries(Object.keys(pre).map(id => [id, pre[id].rating]));
+  for (const s of sets) {
+    const date = s.completed_at.slice(0, 10);
+    const wB = running[s.winner_id], lB = running[s.loser_id];
+    const wD = gameDelta.get(s.winner_id + '|' + s.set_id), lD = gameDelta.get(s.loser_id + '|' + s.set_id);
+    const entry = (before, d, oppBefore, oppId, oppTag, res) => ({
+      date, completed_at: s.completed_at, event: ev.name, result: res,
+      opponent_id: oppId, opponent_tag: oppTag,
+      elo_before: round2(before), elo_after: round2(before + d), elo_delta: round2(d),
+      opponent_elo_before: round2(oppBefore), round: s.round,
+    });
+    history[s.winner_id].push(entry(wB, wD, lB, s.loser_id, s.loser_tag, 'win'));
+    history[s.loser_id].push(entry(lB, lD, wB, s.winner_id, s.winner_tag, 'loss'));
+    outSets.push({
+      set_id: s.set_id, event: ev.name, slug: ev.slug, tournament_number: ev.number ?? 0,
+      date, completed_at: s.completed_at, round: s.round,
+      winner_id: s.winner_id, winner_tag: s.winner_tag, loser_id: s.loser_id, loser_tag: s.loser_tag,
+      winner_elo_before: round2(wB), loser_elo_before: round2(lB),
+    });
+    running[s.winner_id] += wD; running[s.loser_id] += lD;
+    stats[s.winner_id].wins++; stats[s.winner_id].sets++;
+    stats[s.loser_id].losses++; stats[s.loser_id].sets++;
+  }
+  for (const id of Object.keys(pre)) {
+    r[id] = { rating: post[id].rating, rd: post[id].rd, vol: post[id].vol, lastPlayed: when };
+  }
+}
+
+// Ratings as of the last event: age everyone's uncertainty up to that date,
+// so someone who hasn't been in a year shows as provisional again.
+const last = outSets[outSets.length - 1];
+const lastWhen = Date.parse(last.date + 'T00:00:00Z');
+const cutoff = new Date(lastWhen - GAIN_WINDOW_DAYS * 864e5).toISOString().slice(0, 10);
+
+const players = {};
+for (const [id, st] of Object.entries(stats)) {
+  const rd = ageRd(r[id], lastWhen);
+  let baseline = DEFAULTS.rating;
+  for (const h of history[id]) { if (h.date <= cutoff) baseline = h.elo_after; else break; }
+  players[id] = {
+    id, tag: st.tag, wins: st.wins, losses: st.losses, sets: st.sets,
+    abbey_count: st.events.size,
+    elo: round2(r[id].rating), rd: round2(rd), provisional: rd > PROVISIONAL_RD,
+    elo_baseline: baseline, six_month_gain: round2(r[id].rating - baseline),
+  };
+}
+
+const data = {
+  generated_at: new Date().toISOString(),
+  rating_system: 'glicko2',
+  last_date: last.date,
+  last_event: last.event,
+  total_sets: outSets.length,
+  total_players: Object.keys(players).length,
+  sets: outSets,
+  players,
+  elo: history,
+};
+mkdirSync(dirname(out), { recursive: true });
+writeFileSync(out, JSON.stringify(data));
+console.log(`wrote ${out}: ${outSets.length} sets, ${Object.keys(players).length} players, last event ${last.event}`);

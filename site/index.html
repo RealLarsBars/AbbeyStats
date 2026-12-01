@@ -460,6 +460,10 @@ function processJSON(data) {
     players[id].elo         = Math.round(p.elo);
     players[id].adjustedElo = Math.round(p.elo);
     players[id].sixMonthGain = Math.round(p.six_month_gain || 0);
+    players[id].rd          = p.rd ?? null;
+    // Glicko-2 data marks provisional players itself (rating still uncertain:
+    // too few sets, or away a long time). Older data falls back to "under 10 sets".
+    players[id].provisional = p.provisional ?? (players[id].sets < 10);
   });
 
   (data.sets || []).forEach(s => {
@@ -475,7 +479,7 @@ function processJSON(data) {
   // Assign ranks only to confirmed players (10+ sets) — matches the rankings page
   let confirmedRank = 1;
   playerNames.forEach(id => {
-    if (players[id].sets >= 10) {
+    if (!players[id].provisional) {
       players[id].globalRank = confirmedRank++;
     } else {
       players[id].globalRank = null; // provisional — no rank
@@ -619,8 +623,8 @@ function renderRankings() {
     return 0;
   };
 
-  const confirmed    = playerNames.filter(id => passes(id) && players[id].sets >= 10).sort(sortFn);
-  const provisional  = playerNames.filter(id => passes(id) && players[id].sets < 10).sort(sortFn);
+  const confirmed    = playerNames.filter(id => passes(id) && !players[id].provisional).sort(sortFn);
+  const provisional  = playerNames.filter(id => passes(id) && players[id].provisional).sort(sortFn);
 
   const makeRow = (id, rank, isProvisional) => {
     const p = players[id];
@@ -650,12 +654,13 @@ function renderRankings() {
     const eloDisplay = isProvisional
       ? `<span style="font-family:'Barlow Condensed',sans-serif;font-weight:700;font-size:18px;color:var(--text-muted)">${p.adjustedElo}?</span>`
       : `<span class="elo-val">${p.adjustedElo}</span>`;
+    const eloTitle = p.rd != null ? ` title="± ${Math.round(p.rd * 2)} (95% range)"` : '';
     const rowStyle = isProvisional ? 'opacity:0.6;' : '';
 
     return `<tr style="${rowStyle}">
       <td>${rankDisplay}</td>
       <td class="player-name-cell" onclick="goToProfile('${esc(name)}')">${esc(name)}${isProvisional ? `<span style="font-size:10px;font-weight:700;color:var(--text-muted);margin-left:6px;vertical-align:middle;background:var(--surface2);padding:1px 5px;border-radius:3px;border:1px solid var(--border)">PROVISIONAL</span>` : ''}</td>
-      <td>${eloDisplay}</td>
+      <td${eloTitle}>${eloDisplay}</td>
       <td class="an-val">${anDisplay}</td>
       <td><span style="color:var(--green)">${p.wins}W</span> <span style="color:var(--loss)">${p.losses}L</span></td>
       <td>${wr}%</td>
