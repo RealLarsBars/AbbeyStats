@@ -1,0 +1,132 @@
+name: Update Abbey stats
+
+on:
+  schedule:
+    # GitHub cron is in UTC. 2 AM Pacific is 09:00 UTC in summer and 10:00 UTC
+    # in winter, so run at both and let the first step skip the wrong one.
+    - cron: '0 9 * * 3'
+    - cron: '0 10 * * 3'
+  workflow_dispatch:
+    inputs:
+      slugs:
+        description: 'Extra start.gg slugs to add, e.g. "abbey168 the-big-abbey-3" (leave empty to just check for the next weekly)'
+        required: false
+        default: ''
+      backfill:
+        description: 'Weekly range to re-pull, e.g. "1-167" (leave empty normally)'
+        required: false
+        default: ''
+      publish:
+        description: 'Upload the result to sfmelee.com'
+        type: boolean
+        default: true
+
+permissions:
+  contents: write
+  pages: write
+  id-token: write
+
+concurrency:
+  group: abbey-update
+  cancel-in-progress: false
+
+jobs:
+  update:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Only run at 2 AM Pacific
+        id: gate
+        run: |
+          if [ "${{ github.event_name }}" = "schedule" ] && [ "$(TZ=America/Los_Angeles date +%H)" != "02" ]; then
+            echo "run=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "run=true" >> "$GITHUB_OUTPUT"
+          fi
+
+      - uses: actions/checkout@v4
+        if: steps.gate.outputs.run == 'true'
+
+      - uses: actions/setup-node@v4
+        if: steps.gate.outputs.run == 'true'
+        with:
+          node-version: 22
+
+      - name: Pull from start.gg
+        if: steps.gate.outputs.run == 'true'
+        env:
+          STARTGG_TOKEN: ${{ secrets.STARTGG_TOKEN }}
+          SLUGS: ${{ inputs.slugs }}
+          BACKFILL: ${{ inputs.backfill }}
+        run: |
+          if [ -n "$BACKFILL" ]; then
+            node scripts/fetch.mjs --range "$BACKFILL"
+            node scripts/fetch.mjs --extras
+          fi
+          if [ -n "$SLUGS" ]; then node scripts/fetch.mjs $SLUGS; fi
+          node scripts/fetch.mjs --next
+
+      - name: Rebuild ratings
+        if: steps.gate.outputs.run == 'true'
+        run: node scripts/build.mjs dist/abbey-data.json
+
+      - name: Save new results to the repo
+        if: steps.gate.outputs.run == 'true'
+        run: |
+          git config user.name "abbey-stats-bot"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add data/
+          if git diff --cached --quiet; then
+            echo "No new results."
+          else
+            git commit -m "Update Abbey results ($(TZ=America/Los_Angeles date +%F))"
+            git push
+          fi
+
+      - name: Upload to sfmelee.com
+        if: steps.gate.outputs.run == 'true' && (github.event_name == 'schedule' || inputs.publish)
+        env:
+          ABBEY_SAVE_TOKEN: ${{ secrets.ABBEY_SAVE_TOKEN }}
+          SITE_URL: ${{ vars.SITE_URL }}
+        run: |
+          if [ -z "$ABBEY_SAVE_TOKEN" ]; then
+            echo "::warning::ABBEY_SAVE_TOKEN secret not set, skipping upload"
+          else
+            node scripts/publish.mjs dist/abbey-data.json
+          fi
+
+      - name: Keep the built file
+        if: steps.gate.outputs.run == 'true'
+        uses: actions/upload-artifact@v4
+        with:
+          name: abbey-data
+          path: dist/abbey-data.json
+          retention-days: 30
+
+      # Also publish the page + data to GitHub Pages (needs Pages turned on,
+      # source "GitHub Actions"). Skipped quietly if Pages isn't set up.
+      - name: Prepare GitHub Pages site
+        if: steps.gate.outputs.run == 'true'
+        run: |
+          mkdir -p _site
+          cp site/index.html _site/index.html
+          cp dist/abbey-data.json _site/abbey-data.json
+
+      - uses: actions/upload-pages-artifact@v3
+        if: steps.gate.outputs.run == 'true'
+        with:
+          path: _site
+
+    outputs:
+      ran: ${{ steps.gate.outputs.run }}
+
+  pages:
+    needs: update
+    if: needs.update.outputs.ran == 'true'
+    runs-on: ubuntu-latest
+    continue-on-error: true
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}
+    steps:
+      - id: deploy
+        uses: actions/deploy-pages@v4
