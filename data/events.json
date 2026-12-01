@@ -170,5 +170,6 @@
 {"slug":"melee-abbey-tavern-164","name":"Abbey Tavern #164","date":"2026-10-27","number":164,"kind":"weekly","sets":109,"startgg":"abbey164","startgg_event":"tournament/melee-abbey-tavern-164-halloween-edition/event/melee-singles-7-30-start"},
 {"slug":"melee-abbey-tavern-165","name":"Abbey Tavern #165","date":"2026-11-03","number":165,"kind":"weekly","sets":64,"startgg":"abbey165","startgg_event":"tournament/melee-abbey-tavern-165/event/melee-singles-7-30-start"},
 {"slug":"melee-abbey-tavern-166","name":"Abbey Tavern #166","date":"2026-11-10","number":166,"kind":"weekly","sets":100,"startgg":"abbey166","startgg_event":"tournament/melee-abbey-tavern-166-edmund-fitzgerald-51st-anniversary-edition/event/melee-singles-7-30-start"},
-{"slug":"melee-abbey-tavern-167","name":"Abbey Tavern #167","date":"2026-11-17","number":167,"kind":"weekly","sets":76,"startgg":"abbey167","startgg_event":"tournament/melee-abbey-tavern-167/event/melee-singles-7-30-start"}
+{"slug":"melee-abbey-tavern-167","name":"Abbey Tavern #167","date":"2026-11-17","number":167,"kind":"weekly","sets":76,"startgg":"abbey167","startgg_event":"tournament/melee-abbey-tavern-167/event/melee-singles-7-30-start"},
+{"slug":"melee-abbey-tavern-thanksgiving-edition","name":"Melee @ Abbey Tavern Thanksgiving edition","date":"2026-11-24","number":null,"kind":"special","sets":19,"startgg":"melee-abbey-tavern-thanksgiving-edition","startgg_event":"tournament/melee-abbey-tavern-thanksgiving-edition/event/melee-singles-7-30-start"}
 ]
