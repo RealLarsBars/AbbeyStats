@@ -902,7 +902,7 @@ function renderProfile() {
   const top3s = pls.filter(pl => pl.placing <= 3).length;
 
   currentProfileId = id;
-  cardInfo = { id, wr, bestWins, nemeses, avgPlacing, victoriesCount, top8s, pls };
+  cardInfo = { id, wr, bestWins, worstLosses, nemeses, avgPlacing, victoriesCount, top8s, pls };
   document.getElementById('profile-content').innerHTML = `
 
     <!-- ── Header ── -->
@@ -917,7 +917,7 @@ function renderProfile() {
         <div style="padding:12px 20px;border-right:1px solid var(--border);flex:1;min-width:100px;">
           <div style="font-size:10px;text-transform:uppercase;font-weight:700;color:var(--text-muted);margin-bottom:3px">ELO</div>
           <div style="font-family:'Barlow Condensed',sans-serif;font-weight:800;font-size:24px;color:var(--yellow)">${p.adjustedElo}</div>
-          <div style="font-size:11px;color:var(--text-muted)">${p.globalRank ? `Rank #${p.globalRank} · top ${Math.ceil(p.globalRank / playerNames.filter(i=>players[i].globalRank).length * 100)}%` : p.provisional ? 'Provisional' : `Inactive · last played ${p.lastPlayed || '?'}`}</div>
+          <div style="font-size:11px;color:var(--text-muted)">${p.globalRank ? `Rank #${p.globalRank} of ${playerNames.filter(i=>players[i].globalRank).length} active` : p.provisional ? 'Provisional' : `Inactive · last played ${p.lastPlayed || '?'}`}</div>
         </div>
         <div style="padding:12px 20px;border-right:1px solid var(--border);flex:1;min-width:100px;">
           <div style="font-size:10px;text-transform:uppercase;font-weight:700;color:var(--text-muted);margin-bottom:3px">Record</div>
@@ -1501,7 +1501,7 @@ window.addEventListener('popstate', () => {
 let cardInfo = null;   // filled in by renderProfile
 
 async function drawStatCard(info) {
-  const { id, wr, bestWins, nemeses, avgPlacing, victoriesCount, top8s, pls } = info;
+  const { id, wr, bestWins, worstLosses = [], nemeses, avgPlacing, victoriesCount, top8s, pls } = info;
   const p = players[id], name = idToMainTag[id] || id;
   const W = 1200, H = 675, PAD = 56;
   const C = { bg: '#0d0d0d', panel: '#161616', panel2: '#1e1e1e', line: '#2a2a2a', text: '#f0f0f0',
@@ -1548,7 +1548,7 @@ async function drawStatCard(info) {
   const nm = fit(name, 760, '800', 104, 56);
   text(nm, PAD - 4, 160, C.text);
   let sub = p.globalRank
-    ? `RANK #${p.globalRank} OF ${playerNames.filter(i => players[i].globalRank).length}`
+    ? `RANK #${p.globalRank} OF ${playerNames.filter(i => players[i].globalRank).length} ACTIVE PLAYERS`
     : p.provisional ? 'PROVISIONAL RATING' : 'INACTIVE';
   font('700', 24); x.letterSpacing = '2px';
   text(sub, PAD, 200, C.yellow);
@@ -1599,61 +1599,57 @@ async function drawStatCard(info) {
   // stat tiles
   const best1 = pls.length ? Math.min(...pls.map(q => q.placing)) : null;
   const ord = n => n + (n % 100 >= 11 && n % 100 <= 13 ? 'th' : ['th', 'st', 'nd', 'rd'][n % 10] || 'th');
+  const nem = nemeses[0];
   const tiles = [
     ['RECORD', `${p.wins}–${p.losses}`, `${wr}% win rate`],
     ['ABBEYS', String(p.abbeys.size), `best run: ${p.maxAbbeyStreak} in a row`],
     ['BEST FINISH', best1 ? ord(best1) : '—', victoriesCount ? `${victoriesCount} win${victoriesCount > 1 ? 's' : ''} · ${top8s} top 8s` : `${top8s} top 8${top8s === 1 ? '' : 's'}`],
-    ['AVG PLACING', avgPlacing ? avgPlacing.toFixed(1) : '—', p.aeriusNumber === Infinity ? 'no Aerius number' : p.aeriusNumber === 0 ? 'Aerius number 0' : `Aerius number ${p.aeriusNumber}`],
+    ['AVG PLACING', avgPlacing ? avgPlacing.toFixed(1) : '—', p.aeriusNumber === Infinity ? 'no Aerius number' : `Aerius number ${p.aeriusNumber}`],
+    ['NEMESIS', nem ? (idToMainTag[nem[0]] || nem[0]) : '—', nem ? `${nem[1]} losses` : 'none yet'],
   ];
-  const ty = 418, th = 108, gap = 16, tw = (W - 2 * PAD - gap * 3) / 4;
+  const ty = 410, th = 100, gap = 14, tw = (W - 2 * PAD - gap * (tiles.length - 1)) / tiles.length;
   tiles.forEach(([label, val, foot], i) => {
     const tx = PAD + i * (tw + gap);
     rrect(tx, ty, tw, th, 10); x.fillStyle = C.panel; x.fill(); x.strokeStyle = C.line; x.lineWidth = 1; x.stroke();
-    x.fillStyle = i === 0 ? C.green : C.yellow; x.fillRect(tx, ty + 14, 3, th - 28);
-    font('700', 14, BODY); x.letterSpacing = '2px'; text(label, tx + 20, ty + 30, C.muted); x.letterSpacing = '0px';
-    font('800', 44);
+    x.fillStyle = i === 0 ? C.green : i === 4 ? C.red : C.yellow; x.fillRect(tx, ty + 14, 3, th - 28);
+    font('700', 13, BODY); x.letterSpacing = '2px'; text(label, tx + 18, ty + 28, C.muted); x.letterSpacing = '0px';
+    font('800', 40);
     if (i === 0) {
       const [w_, l_] = val.split('–');
-      text(w_, tx + 20, ty + 76, C.greenL); const ww = x.measureText(w_).width;
-      text('–', tx + 24 + ww, ty + 76, C.muted); const dw = x.measureText('–').width;
-      text(l_, tx + 28 + ww + dw, ty + 76, C.red);
-    } else text(val, tx + 20, ty + 76, C.text);
-    text(fit(foot, tw - 40, '600', 15, 12, BODY), tx + 20, ty + 97, C.muted);
+      text(w_, tx + 18, ty + 70, C.greenL); const ww = x.measureText(w_).width;
+      text('–', tx + 22 + ww, ty + 70, C.muted); const dw = x.measureText('–').width;
+      text(l_, tx + 26 + ww + dw, ty + 70, C.red);
+    } else text(i === 4 ? fit(val, tw - 36, '800', 40, 22) : val, tx + 18, ty + 70, C.text);
+    text(fit(foot, tw - 36, '600', 14, 11, BODY), tx + 18, ty + 90, C.muted);
   });
 
-  // best wins + nemesis
-  const by = 556;
-  font('700', 14, BODY); x.letterSpacing = '2px';
-  text('BEST WINS  ·  WIN CHANCE', PAD, by, C.greenL);
-  text('NEMESIS', W - PAD - 250, by, C.red);
-  x.letterSpacing = '0px';
-  let bx = PAD;
-  const winsShown = bestWins.slice(0, 3);
-  if (!winsShown.length) { font('600', 22, BODY); text('—', bx, by + 40, C.muted); }
-  winsShown.forEach(h => {
-    const opp = idToMainTag[h.opp] || h.opp;
-    const pct = h.myChance != null ? ` ${Math.round(h.myChance * 100)}%` : '';
-    font('700', 28); const o = fit(opp, 200, '700', 28, 18);
-    const owid = x.measureText(o).width;
-    font('600', 16, BODY); const pw = x.measureText(pct).width;
-    const chipW = owid + pw + 34;
-    rrect(bx, by + 14, chipW, 44, 8); x.fillStyle = C.panel2; x.fill();
-    font('700', 28); text(o, bx + 14, by + 46, C.text);
-    font('600', 16, BODY); text(pct, bx + 20 + owid, by + 44, C.muted);
-    bx += chipW + 10;
-  });
-  if (nemeses.length) {
-    const [nid, cnt] = nemeses[0];
-    font('700', 28); const nn = fit(idToMainTag[nid] || nid, 160, '700', 28, 18);
-    text(nn, W - PAD - 250, by + 46, C.text);
-    font('600', 16, BODY); text(`${cnt} losses`, W - PAD, by + 44, C.muted, 'right');
-  } else { font('600', 22, BODY); text('none yet', W - PAD - 250, by + 44, C.muted); }
+  // best wins and worst losses: one row each, up to 3 opponents with the odds at the time
+  const chipRow = (label, color, list, ry) => {
+    font('700', 13, BODY); x.letterSpacing = '2px'; text(label, PAD, ry + 22, color); x.letterSpacing = '0px';
+    font('600', 12, BODY); text('chance they had', PAD, ry + 38, C.muted);
+    let bx = PAD + 170;
+    if (!list.length) { font('600', 20, BODY); text('—', bx, ry + 32, C.muted); return; }
+    list.slice(0, 3).forEach(h => {
+      const pct = h.myChance != null ? `${Math.round(h.myChance * 100)}%` : '';
+      const o = fit(idToMainTag[h.opp] || h.opp, 220, '700', 26, 16);
+      const owid = x.measureText(o).width;
+      font('700', 18); const pw = x.measureText(pct).width;
+      const chipW = owid + pw + 40;
+      rrect(bx, ry, chipW, 44, 8); x.fillStyle = C.panel2; x.fill();
+      x.fillStyle = color; x.fillRect(bx, ry + 10, 3, 24);
+      font('700', 26); text(o, bx + 14, ry + 31, C.text);
+      font('700', 18); text(pct, bx + 26 + owid, ry + 30, color);
+      bx += chipW + 10;
+    });
+  };
+  chipRow('BEST WINS', C.greenL, bestWins, 526);
+  chipRow('WORST LOSSES', C.red, worstLosses, 578);
 
   // footer
-  x.fillStyle = C.line; x.fillRect(PAD, 626, W - 2 * PAD, 1);
+  x.fillStyle = C.line; x.fillRect(PAD, 634, W - 2 * PAD, 1);
   font('600', 16, BODY);
-  text(`${p.sets} sets · Abbey Tavern weeklies, Big Abbeys & Major Warmups`, PAD, 654, C.muted);
-  text(location.host + location.pathname.replace(/index\.html$/, ''), W - PAD, 654, C.yellow, 'right');
+  text(`${p.sets} sets · Abbey Tavern weeklies, Big Abbeys & Major Warmups`, PAD, 658, C.muted);
+  text(location.host + location.pathname.replace(/index\.html$/, ''), W - PAD, 658, C.yellow, 'right');
   return cv;
 }
 
