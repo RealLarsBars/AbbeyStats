@@ -1,6 +1,8 @@
 // Pull Abbey results from start.gg into data/events.json + data/sets.json.
 //
-//   node scripts/fetch.mjs --next             new weeklies after the newest one we have
+//   node scripts/fetch.mjs --new              Abbeys run since the newest one we have, found on
+//                                             start.gg by organizer and name (no short slug needed)
+//   node scripts/fetch.mjs --next             new weeklies after the newest one we have, by short slug
 //   node scripts/fetch.mjs --range 1-167      weeklies abbey1 .. abbey167
 //   node scripts/fetch.mjs --missing-placements   standings for events that have none yet
 //   node scripts/fetch.mjs --extras           every tournament listed in data/extra-events.json
@@ -51,7 +53,7 @@ async function gql(query, variables) {
 
 const TOURNAMENT = `query($slug: String!) {
   tournament(slug: $slug) {
-    id name slug startAt timezone
+    id name slug startAt timezone owner { id }
     events { id name slug state numEntrants videogame { id } }
   }
 }`;
@@ -122,11 +124,34 @@ function playerId(entrant) {
   return { id: `startgg_player:${p.player.id}`, tag: p.gamerTag };
 }
 
+// Tournaments starting after a date, either run by one organizer or matching a name.
+const SEARCH = `query($filter: TournamentPageFilter!, $page: Int!) {
+  tournaments(query: { page: $page, perPage: 50, sortBy: "startAt asc", filter: $filter }) {
+    pageInfo { totalPages }
+    nodes { slug name startAt owner { id } }
+  }
+}`;
+async function searchTournaments(filter) {
+  const out = [];
+  for (let page = 1, total = 1; page <= total && page <= 5; page++) {
+    const { tournaments } = await gql(SEARCH, { filter, page });
+    total = tournaments?.pageInfo?.totalPages || 0;
+    out.push(...(tournaments?.nodes || []));
+  }
+  return out;
+}
+
+// "Melee @ Abbey Tavern #168" -> 168, so a weekly found by search is filed as
+// weekly #168 even before anyone points start.gg/abbey168 at it.
+const weeklyNumber = name => Number((name || '').match(/abbey tavern\s*#\s*(\d+)/i)?.[1]) || null;
+
 // Returns 'added', 'missing' (no such tournament) or 'not-finished'.
 async function fetchOne(arg) {
   const [shortSlug, forced] = arg.split('/event/');
-  const weekly = shortSlug.match(/^abbey(\d+)$/i);
   const { tournament: t } = await gql(TOURNAMENT, { slug: shortSlug });
+  // abbeyN short slugs are weeklies; so is any tournament named "Abbey Tavern #N".
+  const n = Number(shortSlug.match(/^abbey(\d+)$/i)?.[1]) || (t && weeklyNumber(t.name));
+  const weekly = n ? [null, n] : null;
   if (!t) { console.log(`${shortSlug}: no such tournament`); return 'missing'; }
   const ev = pickEvent(t, forced);
   if (!ev) { console.log(`${shortSlug}: no Melee event${forced ? ' called ' + forced : ''}`); return 'missing'; }
@@ -165,6 +190,7 @@ async function fetchOne(arg) {
   for (let k = sets.length - 1; k >= 0; k--) if (sets[k].event === slug) sets.splice(k, 1);
   sets.push(...rows.map(r => ({ ...r, event: slug })));
   if (!weekly && !extras.includes(shortSlug)) extras.push(shortSlug);
+  if (weekly) record.startgg = shortSlug.match(/^abbey\d+$/i) ? shortSlug : t.slug.replace(/^tournament\//, '');
   placements[slug] = await fetchStandings(ev.slug);
   console.log(`${shortSlug}: ${record.name}, ${record.date}, ${rows.length} sets`);
   return 'added';
@@ -175,7 +201,41 @@ const args = process.argv.slice(2);
 let added = 0;
 const run = async slug => { if ((await fetchOne(slug)) === 'added') added++; };
 
-if (args[0] === '--next') {
+if (args[0] === '--new') {
+  // Look for Abbeys that started after the newest one we have. Search by the
+  // organizer of our recent events, and by name as a backup, so a new event is
+  // found even if its start.gg/abbeyN short slug hasn't been set up yet.
+  const recent = events.filter(e => e.startgg_event).slice(-4);
+  const known = new Set(events.map(e => e.startgg_event?.split('/event/')[0].replace(/^tournament\//, '')));
+  const knownWeeklies = new Set(events.filter(e => e.kind === 'weekly').map(e => e.number));
+  const after = Math.floor(Date.parse(events.at(-1).date + 'T12:00:00Z') / 1000);
+  const owners = new Set();
+  for (const e of recent) {
+    try {
+      const { tournament } = await gql(TOURNAMENT, { slug: e.startgg_event.split('/event/')[0].replace(/^tournament\//, '') });
+      if (tournament?.owner?.id) owners.add(String(tournament.owner.id));
+    } catch (err) { console.log(`could not look up ${e.slug}: ${err.message}`); }
+  }
+  const found = new Map();
+  const tries = [...[...owners].map(ownerId => ({ ownerId, afterDate: after })), { name: 'Abbey Tavern', afterDate: after }];
+  for (const filter of tries) {
+    try { for (const t of await searchTournaments(filter)) found.set(t.slug, t); }
+    catch (err) { console.log(`search ${JSON.stringify(filter)} failed: ${err.message}`); }
+  }
+  const now = Date.now() / 1000;
+  const candidates = [...found.values()]
+    .filter(t => /abbey/i.test(t.name) && t.startAt > after && t.startAt < now)
+    .filter(t => !known.has(t.slug.replace(/^tournament\//, '')))
+    // a name-only match must be from one of our organizers when we know them
+    .filter(t => !owners.size || owners.has(String(t.owner?.id)))
+    .sort((a, b) => a.startAt - b.startAt);
+  console.log(`organizers ${[...owners].join(', ') || '?'}; new on start.gg: ${candidates.map(t => t.name).join(' | ') || 'none'}`);
+  for (const t of candidates) {
+    const n = weeklyNumber(t.name);
+    if (n && knownWeeklies.has(n)) { console.log(`${t.name}: already have weekly #${n}`); continue; }
+    await run(t.slug.replace(/^tournament\//, ''));
+  }
+} else if (args[0] === '--next') {
   // Try the weekly after our newest one, and keep going in case some were missed.
   // Stop at the first number that doesn't exist yet or hasn't finished.
   let n = Math.max(0, ...events.filter(e => e.kind === 'weekly').map(e => e.number)) + 1;
