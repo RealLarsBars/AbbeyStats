@@ -21,6 +21,7 @@ scripts/
 .github/workflows/update.yml   runs fetch, build and publish every day (about 2 AM Pacific)
 site/
   index.html    the public stats page (sfmelee.com/abbeydata)
+  wrapped.html  Abbey Wrapped 2026: a per-player year recap (until Christmas)
 server/
   abbey-save.php  goes in the WordPress site's top folder; receives uploads
 ```
@@ -109,3 +110,17 @@ stat. To merge someone by hand, add `"their-id": "main-id"` to
 The data here was first imported from the live JSON as of 2026-04-15
 (Abbey #137). Run the workflow once with backfill `1-167` to replace it with a
 clean pull from start.gg.
+
+## Abbey Wrapped 2026
+
+`site/wrapped.html` is a "Wrapped"-style story for each player's 2026 at the
+Abbey (`wrapped.html?player=<tag>`): Abbeys attended, sets and win rate, rating
+climb, best finish, biggest upset, rival, nemesis and a few highlights, ending
+on a 1080×1920 image to share. It reads the same `abbey-data.json` as the main
+page, so it stays current with each update.
+
+It closes at the end of Christmas Day, Pacific time (Dec 25, 2026 11:59 PM
+PST). After that the main page stops showing its banner and profile button, and
+`wrapped.html` sends visitors back to the main page. The cut-off is
+`WRAPPED_ENDS` at the top of both files. On sfmelee.com, upload
+`wrapped.html` beside the stats page (it also uses `card-bg.png`).

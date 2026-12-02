@@ -115,6 +115,14 @@ input[type="text"], input[type="number"], select { background: var(--surface2); 
 .more-btn { display: block; width: 100%; padding: 12px; font-size: 14px; margin: 4px 0 14px; }
 .nav-tabs { position: sticky; top: 0; z-index: 100; }
 
+/* Abbey Wrapped 2026 link (gone after Christmas) */
+.wrapped-banner { display: flex; align-items: center; gap: 12px; margin-bottom: 14px; padding: 12px 16px; border-radius: var(--radius); text-decoration: none; color: #fff;
+  background: linear-gradient(100deg, #1d7a42, #298e4e 45%, #c98b12); border: 1px solid rgba(233,188,75,0.5); font-size: 15px; }
+.wrapped-banner b { font-family: 'Barlow Condensed', sans-serif; font-size: 18px; text-transform: uppercase; letter-spacing: .5px; }
+.wrapped-banner .wb-tag { font-family: 'Barlow Condensed', sans-serif; font-weight: 800; font-size: 12px; text-transform: uppercase; background: var(--yellow); color: #111; padding: 2px 8px; border-radius: 99px; }
+.wrapped-banner .wb-go { margin-left: auto; font-size: 20px; font-weight: 700; }
+.wrapped-btn { background: linear-gradient(100deg, #298e4e, #c98b12); text-decoration: none; display: inline-flex; align-items: center; }
+
 /* ── PHONES ── */
 @media (max-width: 640px) {
   body { font-size: 14px; }
@@ -202,6 +210,9 @@ input[type="text"], input[type="number"], select { background: var(--surface2); 
 </div>
 
 <div class="main">
+  <a id="wrapped-banner" class="wrapped-banner" href="wrapped.html" style="display:none">
+    <span class="wb-tag">New</span><span><b>Abbey Wrapped 2026</b> is here. See your year at the Abbey</span><span class="wb-go">→</span>
+  </a>
   <div class="status-bar">
     <div class="status-dot" id="status-dot"></div>
     <span id="status-text">Loading...</span>
@@ -313,6 +324,13 @@ let playerPlacements = {};
 let eventStrength = {};
 let slugToEventName = {};
 let data_settledFrom = {};   // date each player's rating settled
+
+// Abbey Wrapped 2026 (wrapped.html): linked from here until the end of
+// Christmas Day, Pacific time (Dec 25 11:59:59 PM PST = Dec 26 07:59:59 UTC).
+// wrapped.html has the same cut-off and sends people back here after it.
+const WRAPPED_YEAR = '2026';
+const WRAPPED_ENDS = Date.parse('2026-12-26T08:00:00Z');
+const wrappedOpen = () => Date.now() < WRAPPED_ENDS;
 
 function setStatus(state, msg) {
   const dot = document.getElementById('status-dot');
@@ -583,6 +601,8 @@ function processJSON(data) {
     if (slug === currentVal) opt.selected = true;
     evtDropdown.appendChild(opt);
   });
+  document.getElementById('wrapped-banner').style.display =
+    wrappedOpen() && (data.last_date || '').startsWith(WRAPPED_YEAR) ? 'flex' : 'none';
   setStatus('ok','Data Live');
   renderRankings();
   renderLeaderboards();
@@ -912,7 +932,9 @@ function renderProfile() {
       <div style="display:flex;align-items:baseline;gap:14px;flex-wrap:wrap;margin-bottom:6px;">
         <div style="font-family:'Barlow Condensed',sans-serif;font-weight:800;font-size:40px;line-height:1">${esc(idToMainTag[id]||id)}</div>
         ${victoriesCount ? `<span style="font-family:'Barlow Condensed',sans-serif;font-weight:800;font-size:14px;padding:3px 10px;border-radius:4px;background:rgba(233,188,75,0.15);color:var(--yellow);border:1px solid rgba(233,188,75,0.3);">👑 ${victoriesCount}× Champion</span>` : ''}
-        <button class="btn share-btn" onclick="openShareCard()" style="margin-left:auto;align-self:center">📸 Share stat card</button>
+        ${wrappedOpen() && (p.history || []).filter(h => h.date.startsWith(WRAPPED_YEAR)).length >= 5
+          ? `<a class="btn wrapped-btn" href="wrapped.html?player=${encodeURIComponent(idToMainTag[id] || id)}" style="margin-left:auto;align-self:center">🎁 ${WRAPPED_YEAR} Wrapped</a>` : ''}
+        <button class="btn share-btn" onclick="openShareCard()" style="${wrappedOpen() ? '' : 'margin-left:auto;'}align-self:center">📸 Share stat card</button>
       </div>
       <!-- Key stats strip -->
       <div class="kstats" style="display:flex;gap:0;background:var(--surface);border:1px solid var(--border);border-radius:var(--radius);overflow:hidden;flex-wrap:wrap;">

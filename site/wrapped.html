@@ -1,0 +1,657 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<title>Abbey Wrapped 2026</title>
+<meta property="og:title" content="Abbey Wrapped 2026">
+<meta property="og:description" content="Your year at the Abbey Tavern Melee weeklies: sets, upsets, rivals and rating climb.">
+<meta name="theme-color" content="#07140c">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:ital,wght@0,600;0,700;0,800;1,800&family=Barlow:wght@500;600;700&display=swap" rel="stylesheet">
+<style>
+:root {
+  --green: #298e4e; --green-l: #3fcf77; --yellow: #e9bc4b; --red: #e05555;
+  --bg: #07140c; --text: #f4f4f4; --muted: rgba(235,240,235,0.62);
+}
+* { margin: 0; padding: 0; box-sizing: border-box; }
+html, body { height: 100%; }
+body { font-family: 'Barlow', sans-serif; background: var(--bg); color: var(--text); overflow: hidden; -webkit-tap-highlight-color: transparent; }
+.cond { font-family: 'Barlow Condensed', sans-serif; }
+a { color: inherit; }
+
+/* ── picker (no player chosen yet) ── */
+#picker { position: fixed; inset: 0; overflow-y: auto; display: none; padding: 24px 16px 40px;
+  background: linear-gradient(rgba(4,10,6,.78), rgba(4,10,6,.92)), url(card-bg.png) center/cover; }
+.picker-in { max-width: 460px; margin: 0 auto; }
+.kicker { font: 700 13px 'Barlow', sans-serif; letter-spacing: 3px; text-transform: uppercase; color: var(--yellow); }
+.picker-in h1 { font: 800 64px/0.92 'Barlow Condensed', sans-serif; text-transform: uppercase; margin: 14px 0 12px; }
+.picker-in h1 span { color: var(--yellow); }
+.picker-in p { color: var(--muted); font-size: 16px; line-height: 1.45; }
+#pick-input { width: 100%; margin-top: 24px; padding: 14px 16px; font: 600 17px 'Barlow', sans-serif; color: var(--text);
+  background: rgba(255,255,255,0.07); border: 1px solid rgba(255,255,255,0.18); border-radius: 10px; outline: none; }
+#pick-input:focus { border-color: var(--yellow); }
+#pick-list { margin-top: 10px; display: flex; flex-direction: column; gap: 6px; }
+.pick-item { display: flex; justify-content: space-between; align-items: center; padding: 12px 14px; border-radius: 10px;
+  background: rgba(255,255,255,0.05); border: 1px solid rgba(255,255,255,0.08); cursor: pointer; text-decoration: none; }
+.pick-item:hover { background: rgba(255,255,255,0.10); }
+.pick-item b { font: 700 19px 'Barlow Condensed', sans-serif; }
+.pick-item small { color: var(--muted); font-size: 13px; }
+.back-link { display: inline-block; margin-top: 26px; color: var(--muted); font-size: 14px; }
+#msg { position: fixed; inset: 0; display: flex; align-items: center; justify-content: center; text-align: center; padding: 24px; color: var(--muted); }
+
+/* ── story ── */
+#story { position: fixed; inset: 0; display: none; justify-content: center; background: #000; }
+.frame { position: relative; width: 100%; max-width: 480px; height: 100%; overflow: hidden; touch-action: pan-y; user-select: none; -webkit-user-select: none; }
+@media (min-width: 560px) { .frame { height: min(100%, 880px); margin: auto 0; border-radius: 18px; } }
+.bars { position: absolute; top: 0; left: 0; right: 0; z-index: 5; display: flex; gap: 4px; padding: max(10px, env(safe-area-inset-top)) 10px 0; }
+.bar { flex: 1; height: 3px; border-radius: 2px; background: rgba(255,255,255,0.28); overflow: hidden; }
+.bar i { display: block; height: 100%; width: 0; background: #fff; }
+.bar.done i { width: 100%; }
+.topline { position: absolute; top: calc(max(10px, env(safe-area-inset-top)) + 12px); left: 14px; right: 8px; z-index: 5;
+  display: flex; align-items: center; justify-content: space-between; font: 800 15px 'Barlow Condensed', sans-serif; letter-spacing: 1px; text-transform: uppercase; }
+.topline span { color: var(--yellow); }
+.icon-btn { background: none; border: none; color: #fff; font-size: 22px; width: 40px; height: 40px; cursor: pointer; opacity: .85; }
+
+.slide { position: absolute; inset: 0; display: none; flex-direction: column; justify-content: center;
+  padding: 86px 28px 64px; overflow: hidden; }
+.slide.on { display: flex; }
+.slide > * { position: relative; z-index: 1; }
+.slide .lab { font: 700 14px 'Barlow', sans-serif; letter-spacing: 3px; text-transform: uppercase; color: rgba(255,255,255,.75); }
+.slide .lead { font: 800 38px/1.02 'Barlow Condensed', sans-serif; text-transform: uppercase; margin-top: 10px; }
+.slide .huge { font: 800 clamp(96px, 34vw, 150px)/0.9 'Barlow Condensed', sans-serif; letter-spacing: -2px; margin: 10px 0 4px; }
+.slide .big { font: 800 clamp(48px, 15vw, 70px)/0.95 'Barlow Condensed', sans-serif; margin: 8px 0; word-break: break-word; }
+.slide .sub { font: 600 18px/1.4 'Barlow', sans-serif; color: rgba(255,255,255,.85); margin-top: 10px; }
+.slide .sub b { color: #fff; }
+.slide .note { font: 600 15px/1.4 'Barlow', sans-serif; color: rgba(255,255,255,.7); margin-top: 18px; }
+.pill { display: inline-block; padding: 6px 12px; border-radius: 99px; background: rgba(0,0,0,.28); font: 700 15px 'Barlow', sans-serif; margin-top: 16px; }
+.y { color: var(--yellow); } .g { color: var(--green-l); } .r { color: #ff7a7a; }
+
+/* each slide gets its own colour, Wrapped style */
+.bg-intro { background: linear-gradient(rgba(4,10,6,.55), rgba(4,10,6,.85)), url(card-bg.png) center/cover; }
+.bg-green { background: radial-gradient(120% 80% at 10% 0%, #3fcf77 0%, #1d7a42 45%, #0b2e18 100%); }
+.bg-gold { background: radial-gradient(120% 80% at 90% 10%, #ffd86b 0%, #c98b12 45%, #3a2404 100%); }
+.bg-dark { background: radial-gradient(110% 70% at 50% 0%, #2c3b33 0%, #0e1712 60%, #050806 100%); }
+.bg-red { background: radial-gradient(120% 80% at 0% 100%, #ff6a5a 0%, #9c1f2a 45%, #2a0509 100%); }
+.bg-purple { background: radial-gradient(120% 80% at 100% 100%, #9b7bff 0%, #4a2a9c 45%, #120a2a 100%); }
+.bg-teal { background: radial-gradient(120% 80% at 0% 0%, #46d1c4 0%, #136b6a 45%, #041d1e 100%); }
+.blob { position: absolute; border-radius: 50%; filter: blur(2px); opacity: .18; z-index: 0; background: #fff; }
+
+/* entrance animations replay each time a slide opens */
+.slide.on .a { animation: rise .55s cubic-bezier(.2,.8,.2,1) both; }
+.slide.on .a2 { animation-delay: .15s; } .slide.on .a3 { animation-delay: .3s; } .slide.on .a4 { animation-delay: .45s; } .slide.on .a5 { animation-delay: .6s; }
+@keyframes rise { from { opacity: 0; transform: translateY(26px); } to { opacity: 1; transform: none; } }
+@media (prefers-reduced-motion: reduce) { .slide.on .a { animation: none; } }
+
+.months { display: grid; grid-template-columns: repeat(12, 1fr); gap: 5px; margin-top: 26px; align-items: end; height: 92px; }
+.months div { display: flex; flex-direction: column; align-items: center; gap: 4px; height: 100%; justify-content: flex-end; }
+.months i { display: block; width: 100%; border-radius: 3px; background: #fff; min-height: 3px; }
+.months i.zero { background: rgba(255,255,255,.2); }
+.months small { font: 700 11px 'Barlow Condensed', sans-serif; color: rgba(255,255,255,.7); }
+.rating-row { display: flex; align-items: baseline; gap: 14px; flex-wrap: wrap; margin-top: 8px; }
+.rating-row .from { font: 800 44px 'Barlow Condensed', sans-serif; color: rgba(255,255,255,.6); }
+.rating-row .arrow { font: 800 34px 'Barlow Condensed', sans-serif; color: rgba(255,255,255,.6); }
+.spark { width: 100%; height: 120px; margin-top: 18px; display: block; overflow: visible; }
+.rows { margin-top: 22px; display: flex; flex-direction: column; gap: 18px; }
+.rows .row { border-top: 1px solid rgba(255,255,255,.22); padding-top: 12px; }
+.rows .row .v { font: 800 40px/1 'Barlow Condensed', sans-serif; margin-top: 4px; }
+.rows .row .d { font: 600 15px 'Barlow', sans-serif; color: rgba(255,255,255,.78); margin-top: 3px; }
+.vs { display: flex; align-items: baseline; gap: 10px; font: 800 64px 'Barlow Condensed', sans-serif; margin-top: 8px; }
+.vs .dash { color: rgba(255,255,255,.5); }
+
+/* summary slide */
+.bg-summary { background: #050806; padding: 70px 18px 18px; justify-content: flex-start; align-items: center; }
+#sum-img { width: auto; max-width: 100%; flex: 1 1 auto; min-height: 0; object-fit: contain; border-radius: 10px; box-shadow: 0 10px 40px rgba(0,0,0,.6); background: #0b1a10; aspect-ratio: 1080/1920; }
+.sum-btns { display: flex; flex-wrap: wrap; gap: 8px; justify-content: center; margin-top: 14px; position: relative; z-index: 6; }
+.btn { font: 700 16px 'Barlow Condensed', sans-serif; letter-spacing: .5px; text-transform: uppercase; padding: 11px 18px; border-radius: 99px;
+  border: none; cursor: pointer; background: var(--yellow); color: #111; text-decoration: none; }
+.btn.ghost { background: rgba(255,255,255,.1); color: #fff; border: 1px solid rgba(255,255,255,.2); }
+#sum-status { width: 100%; text-align: center; font-size: 13px; color: var(--muted); min-height: 18px; margin-top: 8px; }
+.tapzone { position: absolute; top: 60px; bottom: 0; z-index: 4; }
+.tapzone.l { left: 0; width: 33%; } .tapzone.r { right: 0; width: 67%; }
+.hint { position: absolute; bottom: max(18px, env(safe-area-inset-bottom)); left: 0; right: 0; text-align: center; font-size: 13px; color: rgba(255,255,255,.6); z-index: 1; }
+</style>
+</head>
+<body>
+
+<div id="msg">Loading your year…</div>
+
+<div id="picker">
+  <div class="picker-in">
+    <div class="kicker">Abbey Stats</div>
+    <h1>Abbey<br><span>Wrapped</span><br>2026</h1>
+    <p id="pick-blurb">Your year at the Abbey so far: sets, upsets, rivals and how far your rating climbed. Find your tag to start.</p>
+    <input id="pick-input" type="text" placeholder="Search your tag…" autocomplete="off" autocapitalize="off" spellcheck="false">
+    <div id="pick-list"></div>
+    <a class="back-link" href="./">← Back to Abbey Stats</a>
+  </div>
+</div>
+
+<div id="story">
+  <div class="frame" id="frame">
+    <div class="bars" id="bars"></div>
+    <div class="topline"><div>Abbey <span>Wrapped</span> 2026</div><button class="icon-btn" onclick="closeStory()" aria-label="Close">✕</button></div>
+    <div id="slides"></div>
+    <div class="tapzone l" onclick="prev()"></div>
+    <div class="tapzone r" onclick="next()"></div>
+  </div>
+</div>
+
+<script>
+// ════════════════════════════════════════
+//  SETTINGS
+// ════════════════════════════════════════
+const YEAR = '2026';
+// Wrapped is a holiday thing: it closes at the end of Christmas Day, Pacific time
+// (Dec 25 11:59:59 PM PST = Dec 26 07:59:59 UTC). After that this page sends
+// people to the main stats page, and index.html hides its links to it.
+const WRAPPED_ENDS = Date.parse('2026-12-26T08:00:00Z');
+const STATS_URL = './';
+const SLIDE_MS = 7000;            // auto-advance, like a story
+const MIN_SETS = 5;               // fewer 2026 sets than this: no Wrapped (not enough to say anything)
+
+if (Date.now() >= WRAPPED_ENDS) location.replace(STATS_URL);
+
+// ════════════════════════════════════════
+//  DATA
+// ════════════════════════════════════════
+let D = null;          // raw data file
+let Y = null;          // everything about 2026, scene-wide
+const tagOf = id => D.players[id]?.tag || id;
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const ord = n => n + (n % 100 >= 11 && n % 100 <= 13 ? 'th' : ['th', 'st', 'nd', 'rd'][n % 10] || 'th');
+const MONTHS = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+const fmtDate = d => `${MONTHS[+d.slice(5, 7) - 1]} ${+d.slice(8, 10)}`;
+const pct = p => { const v = p * 100; return v < 1 ? '<1%' : Math.round(v) + '%'; };
+
+async function load() {
+  // WordPress location first, then next to the page (GitHub Pages / any static host). Same as index.html.
+  for (const src of ['/wp-content/uploads/abbey-data.json', 'abbey-data.json', '/abbey-data.json']) {
+    try {
+      const r = await fetch(src + '?_=' + Date.now(), { cache: 'no-store' });
+      if (r.ok) return await r.json();
+    } catch {}
+  }
+  throw new Error('Could not load the stats data.');
+}
+
+// Everything 2026, for every player at once (percentiles need the whole scene).
+function crunch() {
+  if (D.format !== 2) throw new Error('Unsupported data format');
+  const evBy = Object.fromEntries(D.events.map(e => [e.slug, e]));
+  const yearEvents = D.events.filter(e => e.date.startsWith(YEAR)).sort((a, b) => a.date.localeCompare(b.date));
+  const yearSlugs = new Set(yearEvents.map(e => e.slug));
+  const pre = {};      // rating going into 2026 (last rating from 2025 or earlier)
+  const me = {};       // per-player 2026 lists
+  let yearSets = 0;
+  for (const [sid, slug, t, round, w, l, wb, lb, wd, ld, p, upset, rated] of D.sets) {
+    const inYear = t.startsWith(YEAR);
+    if (!inYear) {
+      if (t < YEAR) { pre[w] = wb + wd; pre[l] = lb + ld; }
+      continue;
+    }
+    yearSets++;
+    const ev = evBy[slug];
+    const push = (id, opp, win, before, delta, oppBefore, chance) => (me[id] ??= []).push({
+      t, slug, ev: ev?.name || slug, date: t.slice(0, 10), round: round || '', opp, win,
+      before, after: before + delta, delta, oppBefore, chance, rated: rated == null ? true : !!rated, upset: !!upset && win });
+    push(w, l, true, wb, wd, lb, p);
+    push(l, w, false, lb, ld, wb, 1 - p);
+  }
+  // Placements, per player, for 2026 events.
+  const places = {};
+  for (const slug of yearSlugs) {
+    const rows = D.placements[slug] || [];
+    for (const r of rows) (places[r.player_id] ??= []).push({ placing: r.placing, slug, of: rows.length, ev: evBy[slug].name, date: evBy[slug].date });
+  }
+  // Current rank among active, settled players (same rule as the Rankings tab).
+  const cutoff = new Date(Date.parse(D.last_date) - 183 * 864e5).toISOString().slice(0, 10);
+  const ranked = Object.values(D.players).filter(p => !p.provisional && p.last_played >= cutoff).sort((a, b) => b.elo - a.elo);
+  const rank = Object.fromEntries(ranked.map((p, i) => [p.id, i + 1]));
+
+  const ids = Object.keys(me);
+  const evCount = Object.fromEntries(ids.map(id => [id, new Set(me[id].map(h => h.slug)).size]));
+  const setCount = Object.fromEntries(ids.map(id => [id, me[id].length]));
+  // Climb: rating now vs. going into the year, for people who had a rating before
+  // 2026 and played a real amount this year (so one lucky night doesn't top it).
+  const climbs = ids.filter(id => pre[id] != null && me[id].length >= 15)
+    .map(id => [id, D.players[id].elo - pre[id]]).sort((a, b) => b[1] - a[1]);
+  const climbRank = Object.fromEntries(climbs.map(([id], i) => [id, i + 1]));
+  return { yearEvents, yearSlugs, yearSets, pre, me, places, rank, rankedCount: ranked.length,
+    ids, evCount, setCount, climbs, climbRank };
+}
+
+// share of the other 2026 players that `id` beat on `vals`
+function beatShare(vals, id) {
+  const mine = vals[id], all = Object.values(vals);
+  return all.filter(v => v < mine).length / Math.max(1, all.length - 1);
+}
+
+function wrapFor(id) {
+  const H = (Y.me[id] || []).slice().sort((a, b) => a.t.localeCompare(b.t));
+  const P = D.players[id];
+  const w = { id, tag: tagOf(id), H, sets: H.length };
+  w.wins = H.filter(h => h.win).length; w.losses = w.sets - w.wins;
+  w.wr = w.sets ? Math.round(w.wins / w.sets * 100) : 0;
+
+  // attendance
+  const slugs = new Set(H.map(h => h.slug));
+  w.events = slugs.size; w.totalEvents = Y.yearEvents.length;
+  w.attendBeat = beatShare(Y.evCount, id);
+  w.setsBeat = beatShare(Y.setCount, id);
+  w.players = Y.ids.length;
+  let run = 0; w.streakEvents = 0;
+  for (const e of Y.yearEvents) { run = slugs.has(e.slug) ? run + 1 : 0; w.streakEvents = Math.max(w.streakEvents, run); }
+  w.byMonth = Array(12).fill(0);
+  for (const e of Y.yearEvents) if (slugs.has(e.slug)) w.byMonth[+e.date.slice(5, 7) - 1]++;
+  w.lastMonth = +D.last_date.slice(5, 7);   // months after this haven't happened yet
+  w.opponents = new Set(H.map(h => h.opp)).size;
+
+  // rating
+  w.start = Y.pre[id] ?? null;          // null: first Abbey was this year
+  w.debut = w.start == null;
+  // Everyone starts at 1500 and a first night swings it a lot, so for a debut
+  // the story starts from where the first night left them.
+  let RH = H;
+  if (w.debut) { const after1 = H.filter(h => h.slug !== H[0].slug); if (after1.length) RH = after1; }
+  w.startShown = w.debut ? (RH === H ? H[0].before : H.filter(h => h.slug === H[0].slug).at(-1).after) : w.start;
+  w.now = P.elo; w.provisional = P.provisional;
+  w.change = w.now - w.startShown;
+  w.peak = Math.max(...RH.map(h => h.after));
+  w.peakAt = RH.find(h => h.after === w.peak);
+  w.curve = [w.startShown, ...RH.map(h => h.after)];
+  w.rank = Y.rank[id] || null; w.rankedCount = Y.rankedCount;
+  w.climbRank = Y.climbRank[id] || null; w.climbers = Y.climbs.length;
+
+  // placings
+  const pl = (Y.places[id] || []).slice().sort((a, b) => a.placing - b.placing || b.of - a.of || a.date.localeCompare(b.date));
+  w.best = pl[0] || null;
+  w.top8 = pl.filter(p => p.placing <= 8).length;
+  w.titles = pl.filter(p => p.placing === 1).length;
+
+  // upsets and best wins (rated sets only: both ratings had settled)
+  const ratedWins = H.filter(h => h.win && h.rated);
+  w.upsets = H.filter(h => h.upset).length;
+  w.bigUpset = ratedWins.filter(h => h.chance <= 0.5).sort((a, b) => a.chance - b.chance)[0] || null;
+  w.bestWin = H.filter(h => h.win).sort((a, b) => b.oppBefore - a.oppBefore)[0] || null;
+
+  // people
+  const vs = {};
+  for (const h of H) { const v = (vs[h.opp] ??= { id: h.opp, w: 0, l: 0, last: '' }); h.win ? v.w++ : v.l++; v.last = h.t; }
+  const list = Object.values(vs);
+  w.rival = list.slice().sort((a, b) => (b.w + b.l) - (a.w + a.l) || Math.abs(a.w - a.l) - Math.abs(b.w - b.l) || b.last.localeCompare(a.last))[0] || null;
+  if (w.rival && w.rival.w + w.rival.l < 2) w.rival = null;
+  w.nemesis = list.filter(v => v.l >= 2 && v.l > v.w && v.id !== w.rival?.id).sort((a, b) => b.l - a.l || a.w - b.w)[0] || null;
+  w.victim = list.filter(v => v.w >= 2 && v.w > v.l && v.id !== w.rival?.id).sort((a, b) => b.w - a.w || a.l - b.l)[0] || null;
+
+  // moments
+  let cur = 0, best = 0, bestEnd = null;
+  for (const h of H) { cur = h.win ? cur + 1 : 0; if (cur > best) { best = cur; bestEnd = h; } }
+  w.winStreak = best; w.winStreakEnd = bestEnd;
+  const night = {};
+  for (const h of H) { const n = (night[h.slug] ??= { slug: h.slug, ev: h.ev, date: h.date, d: 0, sets: 0, w: 0 }); n.d += h.delta; n.sets++; if (h.win) n.w++; }
+  const nights = Object.values(night);
+  w.bestNight = nights.slice().sort((a, b) => b.d - a.d)[0];
+  w.busiest = nights.slice().sort((a, b) => b.sets - a.sets || b.w - a.w)[0];
+  return w;
+}
+
+// ════════════════════════════════════════
+//  SLIDES
+// ════════════════════════════════════════
+const R = x => Math.round(x);
+const signed = x => (x > 0 ? '+' : x < 0 ? '−' : '±') + Math.abs(R(x));
+const name = id => `<span class="y">${esc(tagOf(id))}</span>`;
+const blobs = () => `<div class="blob" style="width:260px;height:260px;right:-90px;top:12%"></div><div class="blob" style="width:160px;height:160px;left:-60px;bottom:8%"></div>`;
+const share = v => R(v * 100);
+
+function spark(curve) {
+  const W = 400, H = 120, lo = Math.min(...curve), hi = Math.max(...curve), span = Math.max(30, hi - lo);
+  const px = i => (i / (curve.length - 1)) * W, py = v => 10 + (H - 20) * (1 - (v - lo) / span);
+  const d = curve.map((v, i) => (i ? 'L' : 'M') + px(i).toFixed(1) + ' ' + py(v).toFixed(1)).join(' ');
+  const pk = curve.indexOf(hi);
+  return `<svg class="spark a a4" viewBox="0 0 ${W} ${H}" preserveAspectRatio="none">
+    <path d="${d} L${W} ${H} L0 ${H} Z" fill="rgba(255,255,255,.14)"/>
+    <path d="${d}" fill="none" stroke="#fff" stroke-width="3" stroke-linejoin="round" vector-effect="non-scaling-stroke"/>
+    <circle cx="${px(pk)}" cy="${py(hi)}" r="6" fill="#e9bc4b"/>
+    <circle cx="${W}" cy="${py(curve.at(-1))}" r="6" fill="#fff"/></svg>`;
+}
+
+function buildSlides(w) {
+  const S = [];
+  const last = fmtDate(D.last_date);
+  S.push(['bg-intro', `
+    <div class="lab a">Jan 1 – ${last}, ${YEAR}</div>
+    <div class="big a a2" style="font-size:clamp(54px,17vw,84px)">${esc(w.tag)}</div>
+    <div class="lead a a3">your year at <span class="y">the Abbey</span></div>
+    <div class="sub a a4">${Y.yearEvents.length} Abbeys. ${Y.yearSets.toLocaleString()} sets. ${Y.ids.length} players. Here's your part of it.</div>
+    <div class="hint">Tap to continue →</div>`]);
+
+  const maxM = Math.max(1, ...w.byMonth);
+  S.push(['bg-green', `${blobs()}
+    <div class="lab a">You showed up to</div>
+    <div class="huge a a2">${w.events}</div>
+    <div class="lead a a3">Abbeys <span style="opacity:.7">of ${w.totalEvents}</span></div>
+    <div class="sub a a4">${w.attendBeat >= 0.5 ? `More than <b>${share(w.attendBeat)}%</b> of the ${w.players} people who came out this year.` : `Every one counts. ${w.players} people played at least one this year.`}
+      ${w.streakEvents >= 3 ? `Your longest run was <b>${w.streakEvents} in a row</b>.` : ''}</div>
+    <div class="months a a5">${w.byMonth.map((n, i) => `<div><i class="${n ? '' : 'zero'}" style="height:${i >= w.lastMonth ? 0 : Math.max(4, n / maxM * 70)}px;${i >= w.lastMonth ? 'opacity:0' : ''}"></i><small>${MONTHS[i][0]}</small></div>`).join('')}</div>`]);
+
+  S.push(['bg-dark', `
+    <div class="lab a">You played</div>
+    <div class="huge a a2">${w.sets}</div>
+    <div class="lead a a3">sets against ${w.opponents} different players</div>
+    <div class="vs a a4"><span class="g">${w.wins}</span><span class="dash">–</span><span class="r">${w.losses}</span></div>
+    <div class="sub a a5">A <b>${w.wr}%</b> win rate.${w.setsBeat >= 0.995 ? ' Nobody at Abbey played more.' : w.setsBeat >= 0.5 ? ` Only ${Math.max(1, 100 - share(w.setsBeat))}% of players logged more.` : ''}</div>`]);
+
+  const up = w.change >= 0;
+  S.push([up ? 'bg-gold' : 'bg-teal', `${blobs()}
+    <div class="lab a">${w.debut ? 'Your debut year' : 'Your rating'}</div>
+    <div class="rating-row a a2"><span class="from">${R(w.startShown)}</span><span class="arrow">→</span>
+      <span class="huge" style="margin:0">${R(w.now)}${w.provisional ? '?' : ''}</span></div>
+    <div class="lead a a3">${signed(w.change)} ${w.debut ? 'since your first night' : 'this year'}</div>
+    ${spark(w.curve)}
+    <div class="sub a a5">Peaked at <b>${R(w.peak)}</b> on ${fmtDate(w.peakAt.date)}.
+      ${w.climbRank && w.climbRank <= 10 && w.change > 0 ? ` The <b>${ord(w.climbRank)} biggest climb</b> in the scene.` : ''}
+      ${w.rank ? ` Ranked <b>#${w.rank}</b> of ${w.rankedCount} active players.` : w.provisional ? ' Rating still settling (that\'s the "?").' : ''}</div>`]);
+
+  if (w.best) S.push(['bg-purple', `${blobs()}
+    <div class="lab a">Best finish</div>
+    <div class="huge a a2">${ord(w.best.placing)}</div>
+    ${w.titles > 1 ? `<div class="lead a a3">${w.titles} times this year</div>
+    <div class="sub a a4">Including ${esc(w.best.ev)}, out of ${w.best.of} entrants on ${fmtDate(w.best.date)}.</div>` : `<div class="lead a a3">at ${esc(w.best.ev)}</div>
+    <div class="sub a a4">Out of ${w.best.of} entrants on ${fmtDate(w.best.date)}.</div>`}
+    ${w.top8 > 1 || w.titles ? `<div class="pill a a5">${w.titles ? `👑 ${w.titles} win${w.titles > 1 ? 's' : ''} · ` : ''}${w.top8} top 8${w.top8 === 1 ? '' : 's'} this year</div>` : ''}`]);
+
+  if (w.bigUpset) {
+    const u = w.bigUpset;
+    S.push(['bg-red', `${blobs()}
+      <div class="lab a">${u.upset ? 'Biggest upset' : 'Toughest win'}</div>
+      <div class="lead a a2" style="margin-top:16px">You beat</div>
+      <div class="big a a2">${name(u.opp)}</div>
+      <div class="lead a a3">with a ${pct(u.chance)} chance</div>
+      <div class="sub a a4">${esc(u.ev)}${u.round ? `, ${esc(u.round)}` : ''}. They were rated ${R(u.oppBefore)}, you were ${R(u.before)}.</div>
+      ${w.upsets > 1 ? `<div class="pill a a5">⚡ ${w.upsets} upsets this year</div>` : ''}`]);
+  } else if (w.bestWin) {
+    const b = w.bestWin;
+    S.push(['bg-red', `${blobs()}
+      <div class="lab a">Best win</div>
+      <div class="big a a2">${name(b.opp)}</div>
+      <div class="sub a a3">Rated ${R(b.oppBefore)} at the time. ${esc(b.ev)}${b.round ? `, ${esc(b.round)}` : ''}.</div>`]);
+  }
+
+  if (w.rival) {
+    const v = w.rival;
+    S.push(['bg-teal', `${blobs()}
+      <div class="lab a">Your rival</div>
+      <div class="big a a2">${name(v.id)}</div>
+      <div class="lead a a3">${v.w + v.l} sets this year</div>
+      <div class="vs a a4"><span class="g">${v.w}</span><span class="dash">–</span><span class="r">${v.l}</span></div>
+      <div class="sub a a5">${v.w > v.l ? 'You have the edge. For now.' : v.w < v.l ? 'They have the edge. For now.' : 'Dead even. Next year settles it.'}</div>`]);
+  }
+
+  if (w.nemesis || w.victim) S.push(['bg-dark', `
+    ${w.nemesis ? `<div class="lab a" style="color:#ff8a8a">Your nemesis</div>
+      <div class="big a a2">${esc(tagOf(w.nemesis.id))}</div>
+      <div class="sub a a2">Beat you <b>${w.nemesis.l}</b> time${w.nemesis.l > 1 ? 's' : ''}${w.nemesis.w ? `, you got them ${w.nemesis.w}` : ''}.</div>` : ''}
+    ${w.victim ? `<div class="lab a a3" style="color:var(--green-l);margin-top:${w.nemesis ? 34 : 0}px">Your favorite opponent</div>
+      <div class="big a a4">${esc(tagOf(w.victim.id))}</div>
+      <div class="sub a a4">You beat them <b>${w.victim.w}</b> time${w.victim.w > 1 ? 's' : ''}${w.victim.l ? `, they got you ${w.victim.l}` : ''}.</div>` : ''}`]);
+
+  const rows = [];
+  if (w.winStreak >= 2) rows.push(['Longest win streak', `${w.winStreak} sets`, `ended ${fmtDate(w.winStreakEnd.date)}`]);
+  if (w.bestNight && w.bestNight.d > 0) rows.push(['Best night', `${signed(w.bestNight.d)} rating`, `${esc(w.bestNight.ev)}, went ${w.bestNight.w}–${w.bestNight.sets - w.bestNight.w}`]);
+  if (w.busiest) rows.push(['Longest night', `${w.busiest.sets} sets`, esc(w.busiest.ev)]);
+  if (rows.length) S.push(['bg-green', `${blobs()}
+    <div class="lab a">Moments</div>
+    <div class="rows">${rows.map(([l, v, d], i) => `<div class="row a a${i + 2}"><div class="lab">${l}</div><div class="v">${v}</div><div class="d">${d}</div></div>`).join('')}</div>`]);
+
+  S.push(['bg-summary no-tap', `
+    <img id="sum-img" alt="Your Abbey Wrapped card">
+    <div class="sum-btns">
+      <button id="sum-share" class="btn" style="display:none">📤 Share</button>
+      <a id="sum-dl" class="btn">⬇ Save image</a>
+      <button id="sum-copy" class="btn ghost" style="display:none">📋 Copy</button>
+      <button class="btn ghost" onclick="go(0)">↺ Replay</button>
+    </div>
+    <div id="sum-status"></div>`]);
+  return S;
+}
+
+// ════════════════════════════════════════
+//  SHARE IMAGE: 1080×1920, phone-story sized
+// ════════════════════════════════════════
+async function drawCard(w) {
+  const W = 1080, H = 1920, PAD = 84;
+  const C = { text: '#f4f4f4', muted: 'rgba(235,240,235,0.6)', line: 'rgba(255,255,255,0.14)', g: '#3fcf77', y: '#e9bc4b', r: '#ff6b6b' };
+  const COND = '"Barlow Condensed", sans-serif', BODY = '"Barlow", sans-serif';
+  const bg = new Image();
+  const bgOk = new Promise(r => { bg.onload = () => r(true); bg.onerror = () => r(false); });
+  bg.src = 'card-bg.png';
+  try { await Promise.all(['800 100px', '700 40px'].map(f => document.fonts.load(`${f} "Barlow Condensed"`)).concat([document.fonts.load('700 20px "Barlow"'), document.fonts.load('600 20px "Barlow"')])); } catch {}
+  const haveBg = await Promise.race([bgOk, new Promise(r => setTimeout(() => r(false), 4000))]);
+  const cv = document.createElement('canvas'); cv.width = W; cv.height = H;
+  const x = cv.getContext('2d');
+  const font = (wt, size, fam = COND) => { x.font = `${wt} ${size}px ${fam}`; };
+  const text = (s, tx, ty, color, align = 'left') => { x.fillStyle = color; x.textAlign = align; x.fillText(s, tx, ty); };
+  const label = (s, tx, ty, color = C.muted, align = 'left') => { font('700', 24, BODY); x.letterSpacing = '4px'; text(s, tx, ty, color, align); x.letterSpacing = '0px'; };
+  const fit = (s, maxW, wt, size, min, fam = COND) => {
+    for (; size > min; size -= 2) { font(wt, size, fam); if (x.measureText(s).width <= maxW) return s; }
+    font(wt, min, fam); while (s.length > 1 && x.measureText(s + '…').width > maxW) s = s.slice(0, -1);
+    return x.measureText(s).width <= maxW ? s : s + '…';
+  };
+
+  x.fillStyle = '#07140c'; x.fillRect(0, 0, W, H);
+  if (haveBg) { const s = Math.max(W / bg.width, H / bg.height); x.drawImage(bg, (W - bg.width * s) / 2, (H - bg.height * s) / 2, bg.width * s, bg.height * s); }
+  x.fillStyle = 'rgba(4,10,6,0.80)'; x.fillRect(0, 0, W, H);
+  let g = x.createRadialGradient(W * 0.85, 0, 50, W * 0.85, 0, 1100);
+  g.addColorStop(0, 'rgba(233,188,75,0.28)'); g.addColorStop(1, 'rgba(233,188,75,0)'); x.fillStyle = g; x.fillRect(0, 0, W, H);
+  g = x.createRadialGradient(0, H, 50, 0, H, 1100);
+  g.addColorStop(0, 'rgba(63,207,119,0.25)'); g.addColorStop(1, 'rgba(63,207,119,0)'); x.fillStyle = g; x.fillRect(0, 0, W, H);
+  x.fillStyle = C.y; x.fillRect(0, 0, W, 8);
+
+  // header
+  font('800', 40); text('ABBEY', PAD, 120, C.text); const aw = x.measureText('ABBEY ').width;
+  text('WRAPPED', PAD + aw, 120, C.y); text(YEAR, W - PAD, 120, C.text, 'right');
+  label(`JAN 1 – ${fmtDate(D.last_date).toUpperCase()}`, PAD, 168);
+  // name
+  text(fit(w.tag, W - 2 * PAD, '800', 170, 70), PAD - 4, 350, C.text);
+
+  // rating block
+  let y = 440;
+  x.fillStyle = C.line; x.fillRect(PAD, y, W - 2 * PAD, 2);
+  label('RATING', PAD, y + 64);
+  font('800', 150); const nowS = R(w.now) + (w.provisional ? '?' : ''); text(nowS, PAD - 4, y + 210, w.provisional ? C.muted : C.y);
+  const nw = x.measureText(nowS).width;
+  font('700', 52); text(signed(w.change), PAD + nw + 28, y + 150, w.change >= 0 ? C.g : C.r);
+  font('600', 26, BODY); text(w.debut ? 'since first night' : `from ${R(w.startShown)}`, PAD + nw + 28, y + 192, C.muted);
+  if (w.rank) { label('ACTIVE RANK', W - PAD, y + 64, C.muted, 'right'); font('800', 110); text('#' + w.rank, W - PAD, y + 196, C.text, 'right'); }
+  // sparkline
+  const cy = y + 250, ch = 150, curve = w.curve;
+  if (curve.length >= 2) {
+    const lo = Math.min(...curve), hi = Math.max(...curve), span = Math.max(30, hi - lo);
+    const px = i => PAD + (i / (curve.length - 1)) * (W - 2 * PAD), py = v => cy + 10 + (ch - 20) * (1 - (v - lo) / span);
+    const line = new Path2D(); curve.forEach((v, i) => i ? line.lineTo(px(i), py(v)) : line.moveTo(px(i), py(v)));
+    const area = new Path2D(line); area.lineTo(px(curve.length - 1), cy + ch); area.lineTo(PAD, cy + ch); area.closePath();
+    g = x.createLinearGradient(0, cy, 0, cy + ch); g.addColorStop(0, 'rgba(63,207,119,0.35)'); g.addColorStop(1, 'rgba(63,207,119,0)');
+    x.fillStyle = g; x.fill(area); x.strokeStyle = C.g; x.lineWidth = 5; x.lineJoin = 'round'; x.stroke(line);
+    const pk = curve.indexOf(hi); x.fillStyle = C.y; x.beginPath(); x.arc(px(pk), py(hi), 9, 0, 7); x.fill();
+    font('700', 28); text(`PEAK ${R(hi)}`, Math.min(Math.max(px(pk), PAD + 70), W - PAD - 70), py(hi) - 22, C.y, 'center');
+  }
+
+  // 2×3 stat grid
+  y = cy + ch + 50;
+  const cells = [
+    ['ABBEYS', `${w.events}`, `of ${w.totalEvents} this year`, C.text],
+    ['RECORD', null, `${w.wr}% win rate`, C.text],
+    ['BEST FINISH', w.best ? ord(w.best.placing) : '—', w.best ? `${w.top8} top 8${w.top8 === 1 ? '' : 's'}` : 'no standings yet', C.text],
+    [w.bigUpset && !w.bigUpset.upset ? 'TOUGHEST WIN' : 'BIGGEST UPSET', w.bigUpset ? tagOf(w.bigUpset.opp) : '—', w.bigUpset ? `${pct(w.bigUpset.chance)} chance` : '', C.text],
+    ['RIVAL', w.rival ? tagOf(w.rival.id) : '—', w.rival ? `${w.rival.w}–${w.rival.l} this year` : '', C.text],
+    ['NEMESIS', w.nemesis ? tagOf(w.nemesis.id) : '—', w.nemesis ? `${w.nemesis.w}–${w.nemesis.l} this year` : '', C.text],
+  ];
+  const colW = (W - 2 * PAD) / 2, rowH = 210;
+  cells.forEach(([lab, val, foot], i) => {
+    const cx = PAD + (i % 2) * colW + (i % 2 ? 36 : 0), ry = y + Math.floor(i / 2) * rowH;
+    x.fillStyle = C.line; x.fillRect(PAD + (i % 2) * colW, ry, colW - (i % 2 ? 0 : 18), 2);
+    label(lab, cx, ry + 54, lab === 'NEMESIS' ? C.r : i === 3 ? C.y : C.muted);
+    if (val == null) {
+      font('800', 84); text(String(w.wins), cx, ry + 148, C.g); let ox = cx + x.measureText(String(w.wins)).width + 8;
+      text('–', ox, ry + 148, C.muted); ox += x.measureText('–').width + 8; text(String(w.losses), ox, ry + 148, C.r);
+    } else text(fit(val, colW - 50, '800', 84, 40), cx, ry + 148, C.text);
+    font('600', 28, BODY); text(foot, cx, ry + 188, C.muted);
+  });
+
+  // footer
+  const fy = H - 90;
+  x.fillStyle = C.line; x.fillRect(PAD, fy - 60, W - 2 * PAD, 2);
+  font('600', 28, BODY); text(`${location.host}${location.pathname.replace(/wrapped\.html$/, '').replace(/\/$/, '')}`, PAD, fy, C.muted);
+  font('800', 30); text('ABBEY TAVERN MELEE', W - PAD, fy, C.y, 'right');
+  return cv;
+}
+
+async function prepareSummary(w) {
+  const status = t => { const el = document.getElementById('sum-status'); if (el) el.textContent = t; };
+  status('Drawing your card…');
+  const cv = await drawCard(w);
+  const blob = await new Promise(r => cv.toBlob(r, 'image/png'));
+  const file = new File([blob], `abbey-wrapped-${YEAR}-${w.tag.replace(/[^\w-]+/g, '_')}.png`, { type: 'image/png' });
+  const url = URL.createObjectURL(blob);
+  document.getElementById('sum-img').src = url;
+  const dl = document.getElementById('sum-dl'); dl.href = url; dl.download = file.name;
+  const sh = document.getElementById('sum-share');
+  if (navigator.canShare && navigator.canShare({ files: [file] })) {
+    sh.style.display = '';
+    sh.onclick = () => navigator.share({ files: [file], title: 'My Abbey Wrapped ' + YEAR }).catch(() => {});
+  }
+  const cp = document.getElementById('sum-copy');
+  if (window.ClipboardItem && navigator.clipboard?.write) {
+    cp.style.display = '';
+    cp.onclick = async () => {
+      try { await navigator.clipboard.write([new ClipboardItem({ 'image/png': blob })]); status('Copied! Paste it into Discord.'); }
+      catch { status('Copy didn\'t work here. Use Save image instead.'); }
+    };
+  }
+  status('');
+}
+
+// ════════════════════════════════════════
+//  STORY PLAYER: tap right/left, swipe, arrow keys, hold to pause
+// ════════════════════════════════════════
+let slides = [], at = 0, timer = null, startedAt = 0, remaining = SLIDE_MS, paused = false, current = null;
+
+function openStory(id) {
+  current = wrapFor(id);
+  const S = buildSlides(current);
+  document.getElementById('slides').innerHTML = S.map(([cls, html]) => `<section class="slide ${cls}">${html}</section>`).join('');
+  document.getElementById('bars').innerHTML = S.map(() => '<div class="bar"><i></i></div>').join('');
+  slides = [...document.querySelectorAll('.slide')];
+  document.getElementById('picker').style.display = 'none';
+  document.getElementById('msg').style.display = 'none';
+  document.getElementById('story').style.display = 'flex';
+  document.title = `${current.tag} · Abbey Wrapped ${YEAR}`;
+  prepareSummary(current);
+  go(0);
+}
+
+function go(i) {
+  at = Math.max(0, Math.min(slides.length - 1, i));
+  slides.forEach((s, k) => s.classList.toggle('on', k === at));
+  // the last slide has buttons, so taps there shouldn't skip around
+  document.querySelectorAll('.tapzone').forEach(z => z.style.display = at === slides.length - 1 ? 'none' : '');
+  document.querySelectorAll('.bar').forEach((b, k) => {
+    b.classList.toggle('done', k < at);
+    const fill = b.querySelector('i'); fill.style.transition = 'none'; fill.style.width = k < at ? '100%' : '0';
+  });
+  remaining = SLIDE_MS; paused = false;
+  run();
+}
+
+function run() {
+  clearTimeout(timer);
+  const fill = document.querySelectorAll('.bar i')[at];
+  if (at === slides.length - 1) { fill.style.width = '100%'; return; }
+  startedAt = Date.now();
+  void fill.offsetWidth;
+  fill.style.transition = `width ${remaining}ms linear`; fill.style.width = '100%';
+  timer = setTimeout(next, remaining);
+}
+function pause() {
+  if (paused || at === slides.length - 1) return;
+  paused = true; clearTimeout(timer);
+  remaining = Math.max(0, remaining - (Date.now() - startedAt));
+  const fill = document.querySelectorAll('.bar i')[at];
+  const w = getComputedStyle(fill).width; fill.style.transition = 'none'; fill.style.width = w;
+}
+function resume() { if (paused) { paused = false; run(); } }
+function next() { if (at < slides.length - 1) go(at + 1); }
+function prev() { go(at - 1); }
+function closeStory() { clearTimeout(timer); location.href = STATS_URL + '?tab=player&profile=' + encodeURIComponent(current?.tag || ''); }
+
+(function gestures() {
+  const f = document.getElementById('frame');
+  let x0 = null, y0 = 0, t0 = 0, held = false, holdT = null;
+  f.addEventListener('pointerdown', e => {
+    if (e.target.closest('button, a')) return;
+    x0 = e.clientX; y0 = e.clientY; t0 = Date.now(); held = false;
+    holdT = setTimeout(() => { held = true; pause(); }, 220);
+  });
+  const end = e => {
+    clearTimeout(holdT);
+    if (x0 == null) return;
+    const dx = e.clientX - x0, dy = e.clientY - y0; x0 = null;
+    if (held) { resume(); swallow = true; return; }
+    if (Math.abs(dx) > 50 && Math.abs(dx) > Math.abs(dy)) { swallow = true; dx < 0 ? next() : prev(); }
+  };
+  let swallow = false;
+  f.addEventListener('pointerup', end);
+  f.addEventListener('pointercancel', e => { clearTimeout(holdT); x0 = null; if (held) resume(); });
+  // a hold or swipe shouldn't also count as a tap
+  f.addEventListener('click', e => { if (swallow) { swallow = false; e.stopPropagation(); } }, true);
+  document.addEventListener('keydown', e => {
+    if (document.getElementById('story').style.display !== 'flex') return;
+    if (e.key === 'ArrowRight' || e.key === ' ') { e.preventDefault(); next(); }
+    else if (e.key === 'ArrowLeft') prev();
+    else if (e.key === 'Escape') closeStory();
+  });
+  document.addEventListener('visibilitychange', () => document.hidden ? pause() : resume());
+})();
+
+// ════════════════════════════════════════
+//  PICKER
+// ════════════════════════════════════════
+function showPicker(note) {
+  document.getElementById('msg').style.display = 'none';
+  document.getElementById('story').style.display = 'none';
+  document.getElementById('picker').style.display = 'block';
+  if (note) document.getElementById('pick-blurb').innerHTML = note;
+  const eligible = Y.ids.filter(id => Y.me[id].length >= MIN_SETS)
+    .sort((a, b) => Y.setCount[b] - Y.setCount[a]);
+  const input = document.getElementById('pick-input'), list = document.getElementById('pick-list');
+  const draw = () => {
+    const q = input.value.trim().toLowerCase();
+    const hits = (q ? eligible.filter(id => tagOf(id).toLowerCase().includes(q)) : eligible).slice(0, q ? 12 : 8);
+    list.innerHTML = (q ? '' : '<div class="kicker" style="margin:14px 0 4px;color:var(--muted)">Most sets this year</div>')
+      + hits.map(id => `<a class="pick-item" href="?player=${encodeURIComponent(tagOf(id))}"><b>${esc(tagOf(id))}</b><small>${Y.evCount[id]} Abbeys · ${Y.setCount[id]} sets</small></a>`).join('')
+      + (q && !hits.length ? `<p style="margin-top:10px">No one by that tag played ${MIN_SETS}+ sets at Abbey this year.</p>` : '');
+  };
+  input.oninput = draw; draw();
+}
+
+function findPlayer(q) {
+  const norm = s => (s || '').toLowerCase().replace(/[^a-z0-9]/g, '');
+  const n = norm(q);
+  return Y.ids.find(id => tagOf(id) === q) || Y.ids.find(id => norm(tagOf(id)) === n) || (D.players[q] && Y.me[q] ? q : null);
+}
+
+load().then(data => {
+  D = data; Y = crunch();
+  const q = new URLSearchParams(location.search).get('player');
+  if (!q) return showPicker();
+  const id = findPlayer(q);
+  if (!id) return showPicker(`Couldn't find <b>${esc(q)}</b> at an Abbey this year. Try searching for your tag.`);
+  if (Y.me[id].length < MIN_SETS) return showPicker(`<b>${esc(tagOf(id))}</b> played ${Y.me[id].length} set${Y.me[id].length === 1 ? '' : 's'} at Abbey this year, not quite enough for a Wrapped. Come out more in ${+YEAR + 1}!`);
+  openStory(id);
+}).catch(e => { document.getElementById('msg').textContent = e.message; });
+window.addEventListener('popstate', () => location.reload());
+</script>
+</body>
+</html>
