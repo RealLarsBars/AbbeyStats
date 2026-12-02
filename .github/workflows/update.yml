@@ -2,13 +2,12 @@ name: Update Abbey stats
 
 on:
   schedule:
-    # Every day, a little after 2 AM Pacific (cron is UTC: 10:23 UTC is 2:23 AM
-    # in winter, 3:23 AM in summer), plus a backup run in the afternoon. GitHub
-    # sometimes drops scheduled runs at busy times, and new events are found
-    # by search, so checking daily catches anything missed. A run with nothing
-    # new changes nothing.
-    - cron: '23 10 * * *'
-    - cron: '41 21 * * *'
+    # Wednesdays at 2:00 AM Pacific, after Tuesday night's Abbey. Cron is UTC and
+    # doesn't know daylight saving, so it fires at both 09:00 and 10:00 UTC on
+    # Wednesday (2 AM in summer and in winter respectively) and the "when" job
+    # below lets through only the one where it's the 2 o'clock hour in Pacific.
+    - cron: '0 9 * * 3'
+    - cron: '0 10 * * 3'
   workflow_dispatch:
     inputs:
       slugs:
@@ -34,7 +33,26 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
+  # Scheduled runs only go ahead at 2 AM Pacific (see the schedule above).
+  # Manual runs always go ahead.
+  when:
+    runs-on: ubuntu-latest
+    outputs:
+      go: ${{ steps.check.outputs.go }}
+    steps:
+      - id: check
+        run: |
+          hour=$(TZ=America/Los_Angeles date +%H)
+          if [ "${{ github.event_name }}" != "schedule" ] || [ "$hour" = "02" ]; then
+            echo "go=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "It's ${hour}:00 in Pacific, not 2 AM: this is the other daylight-saving slot, skipping."
+            echo "go=false" >> "$GITHUB_OUTPUT"
+          fi
+
   update:
+    needs: when
+    if: needs.when.outputs.go == 'true'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4

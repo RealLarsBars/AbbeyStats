@@ -20,7 +20,7 @@ scripts/
   glicko2.mjs   the rating math
   build.mjs     turns data/ into dist/abbey-data.json, the file the site reads
   publish.mjs   uploads that file to sfmelee.com
-.github/workflows/update.yml   runs fetch, build and publish every day (about 2 AM Pacific)
+.github/workflows/update.yml   runs fetch, build and publish every Wednesday at 2 AM Pacific
 site/
   index.html    the public stats page (sfmelee.com/abbeydata)
   wrapped.html  Abbey Wrapped 2026: a per-player year recap (until Christmas)
@@ -52,8 +52,7 @@ behind.
 
 ## Automatic updates
 
-Every day a little after 2 AM Pacific (and again in the afternoon, as a
-backup), GitHub Actions:
+Every Wednesday at 2 AM Pacific (after Tuesday night's Abbey), GitHub Actions:
 
 1. looks on start.gg for Abbeys that started after the newest one we have, by
    searching the organizer's tournaments (and "Abbey Tavern" by name). The
@@ -77,7 +76,7 @@ In the repo, go to **Settings → Secrets and variables → Actions** and add:
 ### Characters (LuckyStats)
 
 Start.gg doesn't record characters for weeklies, so mains come from
-[LuckyStats](https://luckystats.gg/api-docs). The daily run looks up every
+[LuckyStats](https://luckystats.gg/api-docs). The weekly run looks up every
 player seen in the last two years by start.gg user id (`/api/v1/players/resolve`,
 25 at a time on a Premium key, one at a time on a free key) and caches their
 main, secondary, character ratings, Lucky Rank and profile link in
