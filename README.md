@@ -18,7 +18,7 @@ scripts/
   glicko2.mjs   the rating math
   build.mjs     turns data/ into dist/abbey-data.json, the file the site reads
   publish.mjs   uploads that file to sfmelee.com
-.github/workflows/update.yml   runs fetch, build and publish every Wednesday at 2 AM Pacific
+.github/workflows/update.yml   runs fetch, build and publish every day (about 2 AM Pacific)
 site/
   index.html    the public stats page (sfmelee.com/abbeydata)
 server/
@@ -49,10 +49,13 @@ behind.
 
 ## Automatic updates
 
-Every Wednesday at 2 AM Pacific, GitHub Actions:
+Every day a little after 2 AM Pacific (and again in the afternoon, as a
+backup), GitHub Actions:
 
-1. checks start.gg for the next weekly (`abbey138`, `abbey139`, ... until one
-   doesn't exist or isn't finished yet),
+1. looks on start.gg for Abbeys that started after the newest one we have, by
+   searching the organizer's tournaments (and "Abbey Tavern" by name). The
+   `abbeyN` short slug doesn't need to exist yet: "Abbey Tavern #168" is filed
+   as weekly #168 from its name. It also still tries `abbeyN` short slugs,
 2. rebuilds every rating from scratch,
 3. commits any new results to `data/`,
 4. uploads the new `abbey-data.json` to sfmelee.com.

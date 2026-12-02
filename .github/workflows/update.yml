@@ -2,14 +2,17 @@ name: Update Abbey stats
 
 on:
   schedule:
-    # GitHub cron is in UTC. 2 AM Pacific is 09:00 UTC in summer and 10:00 UTC
-    # in winter, so run at both and let the first step skip the wrong one.
-    - cron: '0 9 * * 3'
-    - cron: '0 10 * * 3'
+    # Every day, a little after 2 AM Pacific (cron is UTC: 10:23 UTC is 2:23 AM
+    # in winter, 3:23 AM in summer), plus a backup run in the afternoon. GitHub
+    # sometimes drops scheduled runs at busy times, and new events are found
+    # by search, so checking daily catches anything missed. A run with nothing
+    # new changes nothing.
+    - cron: '23 10 * * *'
+    - cron: '41 21 * * *'
   workflow_dispatch:
     inputs:
       slugs:
-        description: 'Extra start.gg slugs to add, e.g. "abbey168 the-big-abbey-3" (leave empty to just check for the next weekly)'
+        description: 'Extra start.gg slugs or links to add, e.g. "abbey168 the-big-abbey-3" (leave empty to just look for new Abbeys)'
         required: false
         default: ''
       backfill:
@@ -34,25 +37,13 @@ jobs:
   update:
     runs-on: ubuntu-latest
     steps:
-      - name: Only run at 2 AM Pacific
-        id: gate
-        run: |
-          if [ "${{ github.event_name }}" = "schedule" ] && [ "$(TZ=America/Los_Angeles date +%H)" != "02" ]; then
-            echo "run=false" >> "$GITHUB_OUTPUT"
-          else
-            echo "run=true" >> "$GITHUB_OUTPUT"
-          fi
-
       - uses: actions/checkout@v4
-        if: steps.gate.outputs.run == 'true'
 
       - uses: actions/setup-node@v4
-        if: steps.gate.outputs.run == 'true'
         with:
           node-version: 22
 
       - name: Pull from start.gg
-        if: steps.gate.outputs.run == 'true'
         env:
           STARTGG_TOKEN: ${{ secrets.STARTGG_TOKEN }}
           SLUGS: ${{ inputs.slugs }}
@@ -63,15 +54,14 @@ jobs:
             node scripts/fetch.mjs --extras
           fi
           if [ -n "$SLUGS" ]; then node scripts/fetch.mjs $SLUGS; fi
+          node scripts/fetch.mjs --new
           node scripts/fetch.mjs --next
           node scripts/fetch.mjs --missing-placements
 
       - name: Rebuild ratings
-        if: steps.gate.outputs.run == 'true'
         run: node scripts/build.mjs dist/abbey-data.json
 
       - name: Save new results to the repo
-        if: steps.gate.outputs.run == 'true'
         run: |
           git config user.name "abbey-stats-bot"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
@@ -84,7 +74,7 @@ jobs:
           fi
 
       - name: Upload to sfmelee.com
-        if: steps.gate.outputs.run == 'true' && (github.event_name == 'schedule' || inputs.publish)
+        if: github.event_name == 'schedule' || inputs.publish
         env:
           ABBEY_SAVE_TOKEN: ${{ secrets.ABBEY_SAVE_TOKEN }}
           SITE_URL: ${{ vars.SITE_URL }}
@@ -96,7 +86,6 @@ jobs:
           fi
 
       - name: Keep the built file
-        if: steps.gate.outputs.run == 'true'
         uses: actions/upload-artifact@v4
         with:
           name: abbey-data
@@ -106,23 +95,17 @@ jobs:
       # Also publish the page + data to GitHub Pages (needs Pages turned on,
       # source "GitHub Actions"). Skipped quietly if Pages isn't set up.
       - name: Prepare GitHub Pages site
-        if: steps.gate.outputs.run == 'true'
         run: |
           mkdir -p _site
           cp -r site/. _site/
           cp dist/abbey-data.json _site/abbey-data.json
 
       - uses: actions/upload-pages-artifact@v3
-        if: steps.gate.outputs.run == 'true'
         with:
           path: _site
 
-    outputs:
-      ran: ${{ steps.gate.outputs.run }}
-
   pages:
     needs: update
-    if: needs.update.outputs.ran == 'true'
     runs-on: ubuntu-latest
     continue-on-error: true
     environment:
