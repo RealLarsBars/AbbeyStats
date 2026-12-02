@@ -58,6 +58,15 @@ jobs:
           node scripts/fetch.mjs --next
           node scripts/fetch.mjs --missing-placements
 
+      # Characters and matchups from LuckyStats, cached into data/luckystats.json.
+      # Optional: skipped without the LUCKYSTATS_API_KEY secret, and a LuckyStats
+      # outage never stops the update (the site keeps the last cached data).
+      - name: Pull from LuckyStats
+        continue-on-error: true
+        env:
+          LUCKYSTATS_API_KEY: ${{ secrets.LUCKYSTATS_API_KEY }}
+        run: node scripts/luckystats.mjs
+
       - name: Rebuild ratings
         run: node scripts/build.mjs dist/abbey-data.json
 
