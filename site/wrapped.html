@@ -152,6 +152,16 @@ const MIN_SETS = 5;               // fewer 2026 sets than this: no Wrapped (not 
 
 if (Date.now() >= WRAPPED_ENDS) location.replace(STATS_URL);
 
+// Character colours, same as index.html.
+const CHAR_COLORS = {
+  'Fox': '#d9822b', 'Falco': '#3d6fd1', 'Marth': '#4a5fc1', 'Sheik': '#6c7bd6', 'Zelda': '#c77dd1',
+  'Jigglypuff': '#f2a5c4', 'Captain Falcon': '#c2342b', 'Peach': '#f08ab5', 'Ice Climbers': '#8bc6f0',
+  'Samus': '#e0702a', 'Luigi': '#3fa34d', 'Mario': '#d63a3a', 'Dr. Mario': '#e8e8e8', 'Yoshi': '#5cc35c',
+  'Pikachu': '#f2d23c', 'Pichu': '#f5e37a', 'Ganondorf': '#7b4a9e', 'Link': '#4f9a3c', 'Young Link': '#7fc25b',
+  'Donkey Kong': '#8a5a2b', 'Kirby': '#f7a8c8', 'Ness': '#d9473f', 'Bowser': '#6f9e2f', 'Mewtwo': '#a98bd6',
+  'Mr. Game & Watch': '#555555', 'Roy': '#b8463c',
+};
+
 // ════════════════════════════════════════
 //  DATA
 // ════════════════════════════════════════
@@ -486,8 +496,36 @@ async function drawCard(w) {
   // name
   text(fit(w.tag, W - 2 * PAD, '800', 170, 70), PAD - 4, 350, C.text);
 
+  // mains (LuckyStats), with usage, and their LuckyStats standing on the right
+  const ls = w.ls;
+  if (ls?.main) {
+    let right = '';
+    if (ls.lucky_rank) right = `LUCKY RANK #${ls.lucky_rank}`;
+    else if (ls.elo != null) right = `${R(ls.elo)} LUCKYSTATS`;
+    font('700', 30); x.letterSpacing = '1.5px';
+    const rw = right ? x.measureText(right).width + 30 : 0;
+    x.letterSpacing = '0px';
+    let cx = PAD;
+    const chip = (c, share, main) => {
+      const col = CHAR_COLORS[c] || '#888';
+      x.fillStyle = col; x.beginPath(); x.arc(cx + 13, 408, 13, 0, 7); x.fill();
+      x.strokeStyle = 'rgba(255,255,255,0.5)'; x.lineWidth = 2; x.stroke();
+      cx += 38;
+      const nm = fit(c.toUpperCase(), W - 2 * PAD - rw - (cx - PAD) - 90, '800', main ? 44 : 36, 24);
+      text(nm, cx, 424, main ? C.text : 'rgba(244,244,244,0.82)'); cx += x.measureText(nm).width + 10;
+      if (share != null) { font('600', 26, BODY); text(`${Math.round(share)}%`, cx, 422, C.muted); cx += x.measureText(`${Math.round(share)}%`).width; }
+      cx += 34;
+    };
+    chip(ls.main, ls.second ? ls.main_pct : null, true);
+    if (ls.second) chip(ls.second, ls.second_pct, false);
+    if (right) {
+      font('700', 30); x.letterSpacing = '1.5px'; text(right, W - PAD, 422, C.y, 'right'); x.letterSpacing = '0px';
+      if (ls.lucky_rank && ls.class) { font('600', 22, BODY); text(ls.class, W - PAD, 454, C.muted, 'right'); }
+    }
+  }
+
   // rating block
-  let y = 440;
+  let y = ls?.main ? 486 : 440;
   x.fillStyle = C.line; x.fillRect(PAD, y, W - 2 * PAD, 2);
   label('RATING', PAD, y + 64);
   font('800', 150); const nowS = R(w.now) + (w.provisional ? '?' : ''); text(nowS, PAD - 4, y + 210, w.provisional ? C.muted : C.y);
@@ -508,8 +546,8 @@ async function drawCard(w) {
     font('700', 28); text(`PEAK ${R(hi)}`, Math.min(Math.max(px(pk), PAD + 70), W - PAD - 70), py(hi) - 22, C.y, 'center');
   }
 
-  // 2×3 stat grid
-  y = cy + ch + 50;
+  // stat grid: 2 across, 3 rows (4 with character matchups)
+  y = cy + ch + (ls?.main ? 36 : 50);
   const cells = [
     ['ABBEYS', `${w.events}`, `of ${w.totalEvents} this year`, C.text],
     ['RECORD', null, `${w.wr}% win rate`, C.text],
@@ -518,16 +556,29 @@ async function drawCard(w) {
     ['RIVAL', w.rival ? tagOf(w.rival.id) : '—', w.rival ? `${w.rival.w}–${w.rival.l} this year` : '', C.text],
     ['NEMESIS', w.nemesis ? tagOf(w.nemesis.id) : '—', w.nemesis ? `${w.nemesis.w}–${w.nemesis.l} this year` : '', C.text],
   ];
-  const colW = (W - 2 * PAD) / 2, rowH = 210;
-  cells.forEach(([lab, val, foot], i) => {
-    const cx = PAD + (i % 2) * colW + (i % 2 ? 36 : 0), ry = y + Math.floor(i / 2) * rowH;
+  // record vs characters (by each opponent's LuckyStats main)
+  const mu = v => [`vs ${v.c}`, `${v.w}–${v.l} · ${R(v.w / (v.w + v.l) * 100)}% vs ${v.c} mains`, v.c];
+  if (w.bestMU) cells.push(['BEST MATCHUP', ...mu(w.bestMU)]);
+  if (w.worstMU) cells.push(['TOUGHEST MATCHUP', ...mu(w.worstMU)]);
+  else if (w.bestMU && w.mostMU && w.mostMU !== w.bestMU) cells.push(['MOST FACED', ...mu(w.mostMU)]);
+  const rows4 = cells.length > 6;
+  const colW = (W - 2 * PAD) / 2, rowH = rows4 ? 186 : 210, k = rowH / 210;
+  const labColor = { NEMESIS: C.r, 'TOUGHEST MATCHUP': C.r, 'BEST MATCHUP': C.g, 'BIGGEST UPSET': C.y, 'TOUGHEST WIN': C.y };
+  cells.forEach(([lab, val, foot, c4], i) => {
+    const chr = CHAR_COLORS[c4] ? c4 : null;
+    let cx = PAD + (i % 2) * colW + (i % 2 ? 36 : 0); const ry = y + Math.floor(i / 2) * rowH;
     x.fillStyle = C.line; x.fillRect(PAD + (i % 2) * colW, ry, colW - (i % 2 ? 0 : 18), 2);
-    label(lab, cx, ry + 54, lab === 'NEMESIS' ? C.r : i === 3 ? C.y : C.muted);
+    label(lab, cx, ry + 54 * k, labColor[lab] || C.muted);
+    const vy = ry + 148 * k, vs = rows4 ? 76 : 84;
     if (val == null) {
-      font('800', 84); text(String(w.wins), cx, ry + 148, C.g); let ox = cx + x.measureText(String(w.wins)).width + 8;
-      text('–', ox, ry + 148, C.muted); ox += x.measureText('–').width + 8; text(String(w.losses), ox, ry + 148, C.r);
-    } else text(fit(val, colW - 50, '800', 84, 40), cx, ry + 148, C.text);
-    font('600', 28, BODY); text(foot, cx, ry + 188, C.muted);
+      font('800', vs); text(String(w.wins), cx, vy, C.g); let ox = cx + x.measureText(String(w.wins)).width + 8;
+      text('–', ox, vy, C.muted); ox += x.measureText('–').width + 8; text(String(w.losses), ox, vy, C.r);
+    } else {
+      if (chr) { x.fillStyle = CHAR_COLORS[chr]; x.beginPath(); x.arc(cx + 11, vy - 26, 12, 0, 7); x.fill(); cx += 32; }
+      text(fit(val, colW - 50 - (chr ? 32 : 0), '800', vs, 36), cx, vy, C.text);
+      if (chr) cx -= 32;
+    }
+    font('600', 28, BODY); text(fit(foot, colW - 50, '600', 28, 20, BODY), cx, ry + 188 * k, C.muted);
   });
 
   // footer
@@ -535,6 +586,7 @@ async function drawCard(w) {
   x.fillStyle = C.line; x.fillRect(PAD, fy - 60, W - 2 * PAD, 2);
   font('600', 28, BODY); text(`${location.host}${location.pathname.replace(/wrapped\.html$/, '').replace(/\/$/, '')}`, PAD, fy, C.muted);
   font('800', 30); text('ABBEY TAVERN MELEE', W - PAD, fy, C.y, 'right');
+  if (ls?.main || w.bestMU) { font('600', 22, BODY); text('Characters from LuckyStats.gg', PAD, fy + 40, 'rgba(235,240,235,0.42)'); }
   return cv;
 }
 
