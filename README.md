@@ -1,7 +1,7 @@
 # Abbey Stats
 
 Ratings, head-to-heads and match histories for the Abbey Tavern Melee weeklies,
-shown at sfmelee.com/abbeydata.
+shown at https://reallarsbars.github.io/AbbeyStats/.
 
 ## Layout
 
@@ -19,10 +19,10 @@ scripts/
   luckystats.mjs  caches each player's characters from LuckyStats into data/luckystats.json
   glicko2.mjs   the rating math
   build.mjs     turns data/ into dist/abbey-data.json, the file the site reads
-  publish.mjs   uploads that file to sfmelee.com
-.github/workflows/update.yml   runs fetch, build and publish every Wednesday at 2 AM Pacific
+  publish.mjs   uploads that file to sfmelee.com (manual only, not used by the workflow)
+.github/workflows/update.yml   runs fetch and build every Wednesday at 2 AM Pacific, then deploys GitHub Pages
 site/
-  index.html    the public stats page (sfmelee.com/abbeydata)
+  index.html    the public stats page
   wrapped.html  Abbey Wrapped 2026: a per-player year recap (until Christmas)
 server/
   abbey-save.php  goes in the WordPress site's top folder; receives uploads
@@ -61,7 +61,7 @@ Every Wednesday at 2 AM Pacific (after Tuesday night's Abbey), GitHub Actions:
 2. refreshes character info from LuckyStats (see below),
 3. rebuilds every rating from scratch,
 4. commits any new results to `data/`,
-5. uploads the new `abbey-data.json` to sfmelee.com.
+5. deploys the page and the new `abbey-data.json` to GitHub Pages.
 
 If a run fails, GitHub emails you.
 
@@ -70,7 +70,6 @@ If a run fails, GitHub emails you.
 In the repo, go to **Settings → Secrets and variables → Actions** and add:
 
 - `STARTGG_TOKEN`: a start.gg API token (start.gg → profile → Developer Settings)
-- `ABBEY_SAVE_TOKEN`: the password set on line 9 of `server/abbey-save.php`
 - `LUCKYSTATS_API_KEY` (optional): a LuckyStats API key (luckystats.gg → Account Settings)
 
 ### Characters (LuckyStats)
@@ -117,10 +116,11 @@ stat. To merge someone by hand, add `"their-id": "main-id"` to
 
 - **GitHub Pages:** https://reallarsbars.github.io/AbbeyStats/ (deploys on every
   push to main and after each weekly update).
-- **sfmelee.com (WordPress):** the weekly job uploads `abbey-data.json` through
-  `server/abbey-save.php` when the `ABBEY_SAVE_TOKEN` secret is set. The old
-  admin tool and `abbey-pull.php` are no longer needed and can be deleted from
-  the server.
+- **sfmelee.com (WordPress):** no longer updated automatically (the upload step
+  was removed). The page still reads `/wp-content/uploads/abbey-data.json` first
+  when hosted there, so a copy can be uploaded by hand with
+  `ABBEY_SAVE_TOKEN=... node scripts/publish.mjs dist/abbey-data.json` and
+  `server/abbey-save.php`. The `ABBEY_SAVE_TOKEN` repo secret is no longer used.
 
 ### Custom address (e.g. stats.sfmelee.com)
 
