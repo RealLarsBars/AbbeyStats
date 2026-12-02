@@ -66,9 +66,32 @@ td { padding: 9px 12px; border-bottom: 1px solid #1a1a1a; }
 .char-chip i { width: 8px; height: 8px; border-radius: 50%; display: inline-block; flex-shrink: 0; }
 .char-chip.sm { font-size: 11px; padding: 2px 6px; margin-left: 6px; color: var(--text-muted); }
 .char-chip .pct { color: var(--text-muted); font-weight: 600; }
-.mu-row { display: grid; grid-template-columns: minmax(0, 1.2fr) 64px minmax(60px, 1fr) 40px; gap: 10px; align-items: center; padding: 6px 0; border-bottom: 1px solid var(--surface2); font-size: 13px; }
-.mu-bar { height: 6px; border-radius: 3px; background: var(--loss); overflow: hidden; }
+/* profile header: mains + LuckyStats line under the name */
+.char-line { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; margin: 2px 0 12px; font-size: 12px; color: var(--text-muted); }
+.char-line .sep { margin: 0 4px; opacity: .5; }
+.char-line a { color: var(--text-muted); text-decoration: none; border-bottom: 1px dotted var(--text-muted); }
+.char-line a:hover { color: var(--green); border-color: var(--green); }
+/* matchup tiles: record vs each character */
+.mu-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 8px; }
+.mu-tile { background: var(--surface2); border-radius: 4px; padding: 9px 11px 10px; border-top: 2px solid var(--c, #888); min-width: 0; }
+.mu-tile .mu-name { font-size: 12px; font-weight: 600; color: var(--text-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.mu-tile .mu-rec { display: flex; align-items: baseline; justify-content: space-between; margin: 2px 0 6px; font-family: 'Barlow Condensed', sans-serif; font-weight: 800; font-size: 20px; }
+.mu-tile .mu-rec small { font-family: 'Barlow', sans-serif; font-weight: 600; font-size: 12px; color: var(--text-muted); }
+.mu-bar { height: 4px; border-radius: 2px; background: var(--loss); overflow: hidden; }
 .mu-bar > div { height: 100%; background: var(--green); }
+.mu-more { display: none; }
+.mu-open .mu-more { display: block; }
+.mu-toggle { background: none; border: 0; color: var(--text-muted); font: 600 12px 'Barlow', sans-serif; cursor: pointer; padding: 10px 0 0; }
+.mu-toggle:hover { color: var(--green); }
+@media (min-width: 641px) { .mu-phone-only { display: none; } }
+/* leaderboard: best player per character */
+.bc-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(210px, 1fr)); gap: 8px; }
+.bc-tile { background: var(--surface); border: 1px solid var(--border); border-left: 3px solid var(--c, #888); border-radius: var(--radius); padding: 10px 12px; cursor: pointer; min-width: 0; }
+.bc-tile:hover { background: var(--surface2); }
+.bc-tile .bc-char { font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: .5px; color: var(--text-muted); display: flex; justify-content: space-between; gap: 6px; }
+.bc-tile .bc-top { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; margin-top: 3px; }
+.bc-tile .bc-name { font-weight: 700; font-size: 16px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.bc-tile .bc-next { font-size: 12px; color: var(--text-muted); margin-top: 2px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .ls-credit { font-size: 11px; color: var(--text-muted); }
 .ls-credit a { color: var(--text-muted); }
 .stat-value { font-family: 'Barlow Condensed', sans-serif; font-weight: 800; font-size: 28px; margin-top: 4px; }
@@ -160,9 +183,17 @@ input[type="text"], input[type="number"], select { background: var(--surface2); 
   #ranking-filter, #ranking-event-filter { grid-column: 1 / -1; }
   #ranking-max { grid-column: 2 / -1; }
   #ranking-char { grid-column: 1 / -1; }
-  .char-chip.sm { display: none; }
-  .mu-row { grid-template-columns: minmax(0, 1.5fr) 52px minmax(40px, 1fr); gap: 8px; }
-  .mu-row > span:last-child { display: none; }
+  .char-chip.sm { padding: 0; border: 0; background: none; margin-left: 5px; font-size: 0; gap: 0; }
+  .char-chip.sm i { width: 9px; height: 9px; }
+  .mu-grid { grid-template-columns: 1fr 1fr; gap: 6px; }
+  .mu-tile { padding: 7px 9px 8px; }
+  .mu-tile .mu-rec { font-size: 18px; margin-bottom: 5px; }
+  .mu-x { display: none; }             /* phones show 4 until "Show all" */
+  .mu-open .mu-x { display: block; }
+  .char-line .sep { display: none; }
+  .char-line > span:not([title]), .char-line > a { flex-basis: auto; }
+  .bc-grid { grid-template-columns: 1fr 1fr; }
+  .bc-tile .bc-next { display: none; }
   #ranking-active { width: auto !important; }
   #sort-dir { width: auto !important; height: 100%; }
 
@@ -356,7 +387,7 @@ const CHAR_COLORS = {
 };
 const charColor = c => CHAR_COLORS[c] || '#888';
 function charChip(c, extra = '', cls = '') {
-  return `<span class="char-chip ${cls}"><i style="background:${charColor(c)}"></i>${esc(c)}${extra}</span>`;
+  return `<span class="char-chip ${cls}" title="${esc(c)}"><i style="background:${charColor(c)}"></i>${esc(c)}${extra}</span>`;
 }
 // A player's main and secondary (LuckyStats), or [] when unknown.
 function mainsOf(id) {
@@ -933,25 +964,25 @@ function renderLeaderboards() {
       if (!c || !players[id].globalRank) return;   // settled, active players only
       (best[c] ??= []).push(id);
     });
-    const rows = Object.entries(best)
+    const tiles = Object.entries(best)
       .map(([c, ids]) => ({ c, ids: ids.sort((a, b) => players[b].adjustedElo - players[a].adjustedElo) }))
       .sort((a, b) => b.ids.length - a.ids.length || players[b.ids[0]].adjustedElo - players[a.ids[0]].adjustedElo)
       .map(({ c, ids }) => {
-        const top = ids[0], tag = esc(idToMainTag[top] || top);
-        return `<div style="display:flex;align-items:center;gap:10px;padding:8px 14px;border-bottom:1px solid #1a1a1a;">
-          <span style="width:130px;flex-shrink:0">${charChip(c)}</span>
-          <span onclick="goToProfile('${tag}')" class="player-name-cell" style="flex:1;min-width:0">${tag}</span>
-          <span style="font-size:12px;color:var(--text-muted)">${ids.length} main${ids.length > 1 ? 's' : ''}</span>
-          <span class="elo-val" style="font-size:16px;width:44px;text-align:right">${players[top].adjustedElo}</span>
+        const tag = id => esc(idToMainTag[id] || id);
+        const next = ids.slice(1, 3).map(id => `${tag(id)} ${players[id].adjustedElo}`).join(' · ');
+        return `<div class="bc-tile" style="--c:${charColor(c)}" onclick="goToProfile('${tag(ids[0])}')">
+          <div class="bc-char"><span>${esc(c)}</span><span style="font-weight:600;text-transform:none;letter-spacing:0">${ids.length} main${ids.length > 1 ? 's' : ''}</span></div>
+          <div class="bc-top"><span class="bc-name">${tag(ids[0])}</span><span class="elo-val" style="font-size:17px">${players[ids[0]].adjustedElo}</span></div>
+          <div class="bc-next">${next ? 'then ' + next : '&nbsp;'}</div>
         </div>`;
       }).join('');
-    if (rows) lb.innerHTML += `<div style="grid-column:1/-1">
+    if (tiles) lb.innerHTML += `<div style="grid-column:1/-1">
         <div style="font-family:'Barlow Condensed',sans-serif;font-weight:800;font-size:20px;margin-bottom:12px;display:flex;align-items:center;gap:10px;">
           🎮 Best at Each Character
           <span style="flex:1;height:1px;background:var(--border);display:block"></span>
         </div>
-        <div style="background:var(--surface);border:1px solid var(--border);border-top:2px solid var(--green);border-radius:var(--radius);overflow:hidden;">${rows}</div>
-        <div class="ls-credit" style="margin-top:6px">Highest-rated active player for each main. Character data from <a href="https://luckystats.gg" target="_blank" rel="noopener">LuckyStats.gg</a></div>
+        <div class="bc-grid">${tiles}</div>
+        <div class="ls-credit" style="margin-top:8px">Highest-rated active player for each main. Characters from <a href="https://luckystats.gg" target="_blank" rel="noopener">LuckyStats.gg</a></div>
       </div>`;
   } catch(e){console.error('lb characters:',e);}
 }
@@ -1030,6 +1061,7 @@ function renderProfile() {
           ? `<a class="btn wrapped-btn" href="wrapped.html?player=${encodeURIComponent(idToMainTag[id] || id)}" style="margin-left:auto;align-self:center">🎁 ${WRAPPED_YEAR} Wrapped</a>` : ''}
         <button class="btn share-btn" onclick="openShareCard()" style="${wrappedOpen() ? '' : 'margin-left:auto;'}align-self:center">📸 Share stat card</button>
       </div>
+      ${charLine(id)}
       <!-- Key stats strip -->
       <div class="kstats" style="display:flex;gap:0;background:var(--surface);border:1px solid var(--border);border-radius:var(--radius);overflow:hidden;flex-wrap:wrap;">
         <div style="padding:12px 20px;border-right:1px solid var(--border);flex:1;min-width:100px;">
@@ -1066,8 +1098,6 @@ function renderProfile() {
     </div>
 
     ${pathHtml}
-
-    ${renderCharacters(id)}
 
     <!-- ── Main 3-col section ── -->
     <div class="cols-3" style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:12px;margin-bottom:12px;">
@@ -1109,6 +1139,8 @@ function renderProfile() {
       </div>
 
     </div>
+
+    ${renderMatchups(id)}
 
     <!-- ── Best Results (only for players with 5+ tournament wins) ── -->
     ${(() => {
@@ -1155,52 +1187,50 @@ function renderProfile() {
   `;
 }
 
-// Profile "Characters" card: mains and character ratings from LuckyStats, plus
-// this player's Abbey record against each character (by opponents' mains).
-function renderCharacters(id) {
+// Profile header line: mains with usage, LuckyStats rank and link. Each
+// character's LuckyStats rating is in the chip's tooltip.
+function charLine(id) {
   const ls = players[id]?.ls;
+  if (!ls) return '';
+  const rating = c => (ls.chars || []).find(x => x[0] === c);
+  const chip = (c, pct) => {
+    const r = rating(c);
+    const tip = r ? `${c}: ${r[1] != null ? Math.round(r[1]) + ' LuckyStats rating, ' : ''}${r[3]}-${r[2] - r[3]} in rated sets` : c;
+    return `<span title="${esc(tip)}">${charChip(c, pct != null ? ` <span class="pct">${Math.round(pct)}%</span>` : '')}</span>`;
+  };
+  const bits = [ls.lucky_rank ? `Lucky Rank #${ls.lucky_rank}` : '', ls.elo != null ? `${Math.round(ls.elo)} global` : '']
+    .filter(Boolean).join(' · ');
+  return `<div class="char-line">
+    ${chip(ls.main, ls.main_pct)}${ls.second ? chip(ls.second, ls.second_pct) : ''}
+    <span class="sep">|</span>
+    ${bits ? `<span>${bits}</span>` : ''}
+    ${ls.url ? `<a href="${esc(ls.url)}" target="_blank" rel="noopener" title="Character data from LuckyStats.gg">LuckyStats ↗</a>` : ''}
+  </div>`;
+}
+
+// "Matchups": this player's Abbey record against each character, going by each
+// opponent's LuckyStats main. Most-played first; the rest behind "Show all".
+function renderMatchups(id) {
   const vs = recordVsCharacters(id);
-  if (!ls && !vs.length) return '';
+  if (!vs.length) return '';
   const SHOW = 8;
-  const pct = x => (x != null ? ` <span class="pct">${Math.round(x)}%</span>` : '');
-  const mains = ls ? `
-      <div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:12px">
-        ${charChip(ls.main, pct(ls.main_pct))}${ls.second ? charChip(ls.second, pct(ls.second_pct)) : ''}
-      </div>
-      ${(ls.chars || []).filter(c => c[2] > 0).slice(0, 4).map(([c, elo, sets, wins]) => `
-        <div style="display:flex;justify-content:space-between;gap:8px;padding:5px 0;border-bottom:1px solid var(--surface2);font-size:13px">
-          <span>${esc(c)}</span>
-          <span style="color:var(--text-muted)">${elo != null ? Math.round(elo) + ' rating · ' : ''}${wins}-${sets - wins} in rated sets</span>
-        </div>`).join('')}
-      <div style="font-size:12px;color:var(--text-muted);margin-top:10px;display:flex;gap:10px;flex-wrap:wrap">
-        ${ls.lucky_rank ? `<span>Lucky Rank #${ls.lucky_rank}</span>` : ''}
-        ${ls.elo != null ? `<span>Global rating ${Math.round(ls.elo)}</span>` : ''}
-        ${ls.url ? `<a href="${esc(ls.url)}" target="_blank" rel="noopener" style="color:var(--green)">LuckyStats profile ↗</a>` : ''}
-      </div>`
-    : `<div style="font-size:13px;color:var(--text-muted)">Not on LuckyStats yet.</div>`;
-  const row = r => {
+  const tile = (r, i) => {
+    const more = i >= SHOW;
     const n = r.w + r.l, wr = Math.round(r.w / n * 100);
-    return `<div class="mu-row">
-      <span style="min-width:0;overflow:hidden">${charChip(r.c)}</span>
-      <span><span style="color:var(--green)">${r.w}</span>–<span style="color:var(--loss)">${r.l}</span></span>
+    return `<div class="mu-tile${more ? ' mu-more' : i >= 4 ? ' mu-x' : ''}" style="--c:${charColor(r.c)}" title="${r.w}-${r.l} vs ${esc(r.c)} mains">
+      <div class="mu-name">${esc(r.c)}</div>
+      <div class="mu-rec"><span><span style="color:var(--green)">${r.w}</span><span style="color:var(--text-muted);font-size:15px"> – </span><span style="color:var(--loss)">${r.l}</span></span><small>${wr}%</small></div>
       <div class="mu-bar"><div style="width:${wr}%"></div></div>
-      <span style="text-align:right;color:var(--text-muted)">${wr}%</span>
     </div>`;
   };
-  return `
-    <div class="cols-3 chars-grid" style="display:grid;grid-template-columns:1fr 2fr;gap:12px;margin-bottom:12px;">
-      <div class="stat-card" style="border-left-color:var(--yellow)">
-        <div class="stat-label" style="margin-bottom:12px">Characters</div>
-        ${mains}
-      </div>
-      <div class="stat-card" style="border-left-color:var(--green)">
-        <div class="stat-label" style="margin-bottom:4px">Record vs Characters</div>
-        <div style="font-size:11px;color:var(--text-muted);margin-bottom:8px">All Abbey sets, by each opponent's main</div>
-        ${vs.length ? vs.slice(0, SHOW).map(row).join('') + (vs.length > SHOW ? `<details><summary style="font-size:12px;color:var(--text-muted);cursor:pointer;padding-top:8px">${vs.length - SHOW} more</summary>${vs.slice(SHOW).map(row).join('')}</details>` : '')
-          : '<div style="font-size:13px;color:var(--text-muted);padding:6px 0">No opponents with a known main yet</div>'}
-      </div>
+  return `<div class="stat-card" id="mu-card" style="border-left-color:var(--green);margin-bottom:12px">
+    <div style="display:flex;align-items:baseline;justify-content:space-between;gap:10px;margin-bottom:12px;flex-wrap:wrap">
+      <div class="stat-label">Matchups <span style="text-transform:none;font-weight:500;margin-left:6px">by opponent's main</span></div>
+      <div class="ls-credit">Characters from <a href="https://luckystats.gg" target="_blank" rel="noopener">LuckyStats.gg</a></div>
     </div>
-    <div class="ls-credit" style="margin:-4px 0 14px">Character data from <a href="https://luckystats.gg" target="_blank" rel="noopener">LuckyStats.gg</a></div>`;
+    <div class="mu-grid">${vs.map(tile).join('')}</div>
+    ${vs.length > 4 ? `<button class="mu-toggle${vs.length > SHOW ? '' : ' mu-phone-only'}" onclick="const c=document.getElementById('mu-card');c.classList.toggle('mu-open');this.textContent=c.classList.contains('mu-open')?'Show fewer ▴':'Show all ${vs.length} ▾'">Show all ${vs.length} ▾</button>` : ''}
+  </div>`;
 }
 
 const PAGE = 15;   // events shown before "Show more"
