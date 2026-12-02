@@ -1,7 +1,7 @@
 # Abbey Stats
 
 Ratings, head-to-heads and match histories for the Abbey Tavern Melee weeklies,
-shown at sfmelee.com/abbeydata.
+shown at https://reallarsbars.github.io/AbbeyStats/.
 
 ## Layout
 
@@ -13,14 +13,16 @@ data/
   placements.json    final standings per event, from start.gg
   aliases.json       merges ids that are one person (unlinked entries, alt accounts)
   tag-overrides.json display name fixes, e.g. accounts now shown as "Deleted User"
+  luckystats.json    cached LuckyStats player info (mains, character ratings), written by the Action
 scripts/
   fetch.mjs     pulls results from start.gg into data/
+  luckystats.mjs  caches each player's characters from LuckyStats into data/luckystats.json
   glicko2.mjs   the rating math
   build.mjs     turns data/ into dist/abbey-data.json, the file the site reads
-  publish.mjs   uploads that file to sfmelee.com
-.github/workflows/update.yml   runs fetch, build and publish every day (about 2 AM Pacific)
+  publish.mjs   uploads that file to sfmelee.com (manual only, not used by the workflow)
+.github/workflows/update.yml   runs fetch and build every Wednesday at 2 AM Pacific, then deploys GitHub Pages
 site/
-  index.html    the public stats page (sfmelee.com/abbeydata)
+  index.html    the public stats page
   wrapped.html  Abbey Wrapped 2026: a per-player year recap (until Christmas)
 server/
   abbey-save.php  goes in the WordPress site's top folder; receives uploads
@@ -50,16 +52,16 @@ behind.
 
 ## Automatic updates
 
-Every day a little after 2 AM Pacific (and again in the afternoon, as a
-backup), GitHub Actions:
+Every Wednesday at 2 AM Pacific (after Tuesday night's Abbey), GitHub Actions:
 
 1. looks on start.gg for Abbeys that started after the newest one we have, by
    searching the organizer's tournaments (and "Abbey Tavern" by name). The
    `abbeyN` short slug doesn't need to exist yet: "Abbey Tavern #168" is filed
    as weekly #168 from its name. It also still tries `abbeyN` short slugs,
-2. rebuilds every rating from scratch,
-3. commits any new results to `data/`,
-4. uploads the new `abbey-data.json` to sfmelee.com.
+2. refreshes character info from LuckyStats (see below),
+3. rebuilds every rating from scratch,
+4. commits any new results to `data/`,
+5. deploys the page and the new `abbey-data.json` to GitHub Pages.
 
 If a run fails, GitHub emails you.
 
@@ -68,7 +70,28 @@ If a run fails, GitHub emails you.
 In the repo, go to **Settings → Secrets and variables → Actions** and add:
 
 - `STARTGG_TOKEN`: a start.gg API token (start.gg → profile → Developer Settings)
-- `ABBEY_SAVE_TOKEN`: the password set on line 9 of `server/abbey-save.php`
+- `LUCKYSTATS_API_KEY` (optional): a LuckyStats API key (luckystats.gg → Account Settings)
+
+### Characters (LuckyStats)
+
+Start.gg doesn't record characters for weeklies, so mains come from
+[LuckyStats](https://luckystats.gg/api-docs). The weekly run looks up every
+player seen in the last two years by start.gg user id (`/api/v1/players/resolve`,
+25 at a time on a Premium key, one at a time on a free key) and caches their
+main, secondary, character ratings, Lucky Rank and profile link in
+`data/luckystats.json`. Each player is refreshed about weekly; players not on
+LuckyStats are rechecked monthly.
+
+Abbey stats stays independent: the page never calls LuckyStats, only the cached
+copy. Without the secret, or if LuckyStats is down or rate limits us, that step
+is skipped with a warning and the site keeps the last cached data (or shows no
+character info at all). The key only lives in the GitHub secret.
+
+The site uses it for: character chips and a character filter on Rankings, a
+Characters card and "Record vs Characters" on profiles (each Abbey set counted
+by the opponent's LuckyStats main), mains on Head to Head, a "Best at Each
+Character" leaderboard, and a characters slide in Wrapped. LuckyStats asks to be
+credited wherever its data is shown, so each of those says so.
 
 ### Adding an event by hand
 
@@ -93,10 +116,11 @@ stat. To merge someone by hand, add `"their-id": "main-id"` to
 
 - **GitHub Pages:** https://reallarsbars.github.io/AbbeyStats/ (deploys on every
   push to main and after each weekly update).
-- **sfmelee.com (WordPress):** the weekly job uploads `abbey-data.json` through
-  `server/abbey-save.php` when the `ABBEY_SAVE_TOKEN` secret is set. The old
-  admin tool and `abbey-pull.php` are no longer needed and can be deleted from
-  the server.
+- **sfmelee.com (WordPress):** no longer updated automatically (the upload step
+  was removed). The page still reads `/wp-content/uploads/abbey-data.json` first
+  when hosted there, so a copy can be uploaded by hand with
+  `ABBEY_SAVE_TOKEN=... node scripts/publish.mjs dist/abbey-data.json` and
+  `server/abbey-save.php`. The `ABBEY_SAVE_TOKEN` repo secret is no longer used.
 
 ### Custom address (e.g. stats.sfmelee.com)
 
