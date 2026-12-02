@@ -49,6 +49,9 @@ const rawPlacements = readOpt('data/placements.json', {});
 const tagOverrides = readOpt('data/tag-overrides.json', {});
 const isRealTag = t => t && !/^deleted user$/i.test(t.trim());
 const eventBySlug = Object.fromEntries(events.map(e => [e.slug, e]));
+// LuckyStats character data, cached by scripts/luckystats.mjs (optional: the
+// site works the same without it, just with no character info).
+const lucky = readOpt('data/luckystats.json', { players: {} }).players || {};
 
 // Each event is one Glicko-2 rating period: everyone's rating moves once,
 // using the ratings they all had walking in. Events are played back in date
@@ -158,6 +161,19 @@ for (const [id, st] of Object.entries(stats)) {
     elo: round2(r[id].rating), rd: round2(rd), provisional: rd > PROVISIONAL_RD,
     elo_baseline: baseline, six_month_gain: round2(r[id].rating - baseline),
     ...(settledFrom[id] ? { settled_from: settledFrom[id] } : {}),
+    ...(luckyInfo(id) ? { ls: luckyInfo(id) } : {}),
+  };
+}
+
+function luckyInfo(id) {
+  const p = lucky[id];
+  if (!p?.found || !p.main) return null;
+  const r1 = x => (x == null ? null : Math.round(x * 10) / 10);
+  return {
+    url: p.url, main: p.main, main_pct: r1(p.main_pct), second: p.second || null, second_pct: r1(p.second_pct),
+    elo: r1(p.elo), lucky_rank: p.lucky_rank ?? null, class: p.class ?? null,
+    // [character, LuckyStats rating, rated sets, wins]
+    chars: (p.characters || []).filter(c => c.character).map(c => [c.character, r1(c.elo), c.sets ?? 0, c.wins ?? 0]),
   };
 }
 
@@ -192,6 +208,7 @@ const data = {
   last_event: last.event,
   total_sets: outSets.length,
   total_players: Object.keys(players).length,
+  ...(Object.values(players).some(p => p.ls) ? { characters_from: 'LuckyStats.gg' } : {}),
   events: usedEvents,
   players,
   // [set_id, slug, completed_at, round, winner, loser, winner rating before,

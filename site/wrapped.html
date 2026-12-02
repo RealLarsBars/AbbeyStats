@@ -291,6 +291,21 @@ function wrapFor(id) {
   const night = {};
   for (const h of H) { const n = (night[h.slug] ??= { slug: h.slug, ev: h.ev, date: h.date, d: 0, sets: 0, w: 0 }); n.d += h.delta; n.sets++; if (h.win) n.w++; }
   const nights = Object.values(night);
+  // characters (LuckyStats mains, cached at build time; absent without it).
+  // start.gg has no per-set characters, so matchups go by each opponent's main.
+  w.ls = P.ls || null;
+  const vc = {};
+  for (const h of H) {
+    const c = D.players[h.opp]?.ls?.main;
+    if (c) { const v = (vc[c] ??= { c, w: 0, l: 0 }); h.win ? v.w++ : v.l++; }
+  }
+  const mu = Object.values(vc).filter(v => v.w + v.l >= 3);
+  const rate = v => v.w / (v.w + v.l);
+  w.charsFaced = Object.keys(vc).length;
+  w.bestMU = mu.slice().sort((a, b) => rate(b) - rate(a) || (b.w + b.l) - (a.w + a.l))[0] || null;
+  w.worstMU = mu.filter(v => v !== w.bestMU).sort((a, b) => rate(a) - rate(b) || (b.w + b.l) - (a.w + a.l))[0] || null;
+  if (w.worstMU && rate(w.worstMU) >= rate(w.bestMU)) w.worstMU = null;
+  w.mostMU = Object.values(vc).sort((a, b) => (b.w + b.l) - (a.w + a.l))[0] || null;
   w.bestNight = nights.slice().sort((a, b) => b.d - a.d)[0];
   w.busiest = nights.slice().sort((a, b) => b.sets - a.sets || b.w - a.w)[0];
   return w;
@@ -396,6 +411,21 @@ function buildSlides(w) {
     ${w.victim ? `<div class="lab a a3" style="color:var(--green-l);margin-top:${w.nemesis ? 34 : 0}px">Your favorite opponent</div>
       <div class="big a a4">${esc(tagOf(w.victim.id))}</div>
       <div class="sub a a4">You beat them <b>${w.victim.w}</b> time${w.victim.w > 1 ? 's' : ''}${w.victim.l ? `, they got you ${w.victim.l}` : ''}.</div>` : ''}`]);
+
+  if (w.ls?.main || w.bestMU) {
+    const muLine = (label, v, cls) => `<div class="row a a4"><div class="lab">${label}</div><div class="v">vs ${esc(v.c)} <span class="${cls}">${v.w}–${v.l}</span></div><div class="d">${v.w + v.l} sets against ${esc(v.c)} mains</div></div>`;
+    S.push(['bg-purple', `${blobs()}
+      ${w.ls?.main ? `<div class="lab a">You main</div>
+        <div class="big a a2">${esc(w.ls.main)}</div>
+        ${w.ls.second ? `<div class="sub a a3" style="margin-top:2px">With some <b class="y">${esc(w.ls.second)}</b> on the side.</div>` : ''}`
+        : `<div class="lab a">Character matchups</div>`}
+      ${w.charsFaced >= 3 ? `<div class="sub a a3">You faced <b>${w.charsFaced}</b> different characters this year${w.mostMU ? `, mostly <b>${esc(w.mostMU.c)}</b> (${w.mostMU.w + w.mostMU.l} sets)` : ''}.</div>` : ''}
+      <div class="rows" style="margin-top:14px">
+        ${w.bestMU ? muLine('Best matchup', w.bestMU, 'g') : ''}
+        ${w.worstMU ? muLine('Toughest matchup', w.worstMU, 'r') : ''}
+      </div>
+      <div class="note a a5" style="font-size:12px">Characters from LuckyStats.gg, by each opponent's main</div>`]);
+  }
 
   const rows = [];
   if (w.winStreak >= 2) rows.push(['Longest win streak', `${w.winStreak} sets`, `ended ${fmtDate(w.winStreakEnd.date)}`]);

@@ -13,8 +13,10 @@ data/
   placements.json    final standings per event, from start.gg
   aliases.json       merges ids that are one person (unlinked entries, alt accounts)
   tag-overrides.json display name fixes, e.g. accounts now shown as "Deleted User"
+  luckystats.json    cached LuckyStats player info (mains, character ratings), written by the Action
 scripts/
   fetch.mjs     pulls results from start.gg into data/
+  luckystats.mjs  caches each player's characters from LuckyStats into data/luckystats.json
   glicko2.mjs   the rating math
   build.mjs     turns data/ into dist/abbey-data.json, the file the site reads
   publish.mjs   uploads that file to sfmelee.com
@@ -57,9 +59,10 @@ backup), GitHub Actions:
    searching the organizer's tournaments (and "Abbey Tavern" by name). The
    `abbeyN` short slug doesn't need to exist yet: "Abbey Tavern #168" is filed
    as weekly #168 from its name. It also still tries `abbeyN` short slugs,
-2. rebuilds every rating from scratch,
-3. commits any new results to `data/`,
-4. uploads the new `abbey-data.json` to sfmelee.com.
+2. refreshes character info from LuckyStats (see below),
+3. rebuilds every rating from scratch,
+4. commits any new results to `data/`,
+5. uploads the new `abbey-data.json` to sfmelee.com.
 
 If a run fails, GitHub emails you.
 
@@ -69,6 +72,28 @@ In the repo, go to **Settings → Secrets and variables → Actions** and add:
 
 - `STARTGG_TOKEN`: a start.gg API token (start.gg → profile → Developer Settings)
 - `ABBEY_SAVE_TOKEN`: the password set on line 9 of `server/abbey-save.php`
+- `LUCKYSTATS_API_KEY` (optional): a LuckyStats API key (luckystats.gg → Account Settings)
+
+### Characters (LuckyStats)
+
+Start.gg doesn't record characters for weeklies, so mains come from
+[LuckyStats](https://luckystats.gg/api-docs). The daily run looks up every
+player seen in the last two years by start.gg user id (`/api/v1/players/resolve`,
+25 at a time on a Premium key, one at a time on a free key) and caches their
+main, secondary, character ratings, Lucky Rank and profile link in
+`data/luckystats.json`. Each player is refreshed about weekly; players not on
+LuckyStats are rechecked monthly.
+
+Abbey stats stays independent: the page never calls LuckyStats, only the cached
+copy. Without the secret, or if LuckyStats is down or rate limits us, that step
+is skipped with a warning and the site keeps the last cached data (or shows no
+character info at all). The key only lives in the GitHub secret.
+
+The site uses it for: character chips and a character filter on Rankings, a
+Characters card and "Record vs Characters" on profiles (each Abbey set counted
+by the opponent's LuckyStats main), mains on Head to Head, a "Best at Each
+Character" leaderboard, and a characters slide in Wrapped. LuckyStats asks to be
+credited wherever its data is shown, so each of those says so.
 
 ### Adding an event by hand
 
