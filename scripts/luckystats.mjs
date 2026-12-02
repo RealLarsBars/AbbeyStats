@@ -4,7 +4,7 @@
 //   node scripts/luckystats.mjs            look up players that are new or stale
 //
 // Abbey stats never depends on LuckyStats at page-load time: this runs in the
-// daily GitHub Action, saves what it gets into the repo, and the build copies it
+// weekly GitHub Action, saves what it gets into the repo, and the build copies it
 // into abbey-data.json. If LuckyStats is down, the key is missing, or we hit the
 // rate limit, it stops early, keeps the old cache and exits 0 so the rest of the
 // update still runs.
@@ -23,7 +23,7 @@ const API = process.env.LUCKYSTATS_API_URL || 'https://luckystats.gg/api/v1/play
 const KEY = (process.env.LUCKYSTATS_API_KEY || '').trim();
 const MAX = Number(process.env.LUCKYSTATS_MAX || 1000);
 const BATCH = 25;
-const STALE_DAYS = 6;          // refreshed about weekly (runs are daily)
+const STALE_DAYS = 6;          // refreshed every run (runs are weekly)
 const MISS_DAYS = 30;          // "not on LuckyStats" is rechecked monthly
 const ACTIVE_DAYS = 730;       // only players seen at an Abbey in the last two years
 const UA = 'AbbeyStats/1.0 (Abbey Tavern Melee weekly stats; build-time cache)';
