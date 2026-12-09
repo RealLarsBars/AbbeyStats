@@ -126,7 +126,9 @@ jobs:
             echo "No new results."
           else
             git commit -m "Update Abbey results ($(TZ=America/Los_Angeles date +%F))"
-            git push
+            # main may have moved while this ran (e.g. a PR merged): replay the
+            # results commit on top instead of failing the whole update.
+            git push || { git pull --rebase origin main && git push; }
           fi
 
       - name: Keep the built file
