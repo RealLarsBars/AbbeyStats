@@ -65,6 +65,11 @@ Every Wednesday at 2 AM Pacific (after Tuesday night's Abbey), GitHub Actions:
 
 If a run fails, GitHub emails you.
 
+GitHub sometimes delays or skips scheduled runs when it's busy, so the job runs
+at 2:17 AM (not on the hour) and has a backup at about 7 AM Pacific that only
+runs if the 2 AM update didn't happen. To update right away, open
+**Actions → Update Abbey stats → Run workflow**.
+
 ### One-time setup
 
 In the repo, go to **Settings → Secrets and variables → Actions** and add:

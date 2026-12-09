@@ -2,12 +2,18 @@ name: Update Abbey stats
 
 on:
   schedule:
-    # Wednesdays at 2:00 AM Pacific, after Tuesday night's Abbey. Cron is UTC and
-    # doesn't know daylight saving, so it fires at both 09:00 and 10:00 UTC on
-    # Wednesday (2 AM in summer and in winter respectively) and the "when" job
-    # below lets through only the one where it's the 2 o'clock hour in Pacific.
-    - cron: '0 9 * * 3'
-    - cron: '0 10 * * 3'
+    # Wednesdays at 2 AM Pacific, after Tuesday night's Abbey. Cron is UTC and
+    # doesn't know daylight saving, so there is one slot for each half of the
+    # year (09:17 UTC = 2:17 AM PDT in summer, 10:17 UTC = 2:17 AM PST in
+    # winter) and the "when" job below lets through only the one that matches.
+    # The :17 minute is on purpose: GitHub is overloaded at the top of the hour
+    # and can silently drop scheduled runs then (that's what happened on
+    # Dec 9, 2026, when the old 09:00/10:00 slots never ran).
+    - cron: '17 9 * * 3'
+    - cron: '17 10 * * 3'
+    # Backup later the same morning (6:43 AM PST / 7:43 AM PDT): only goes
+    # ahead if the 2 AM run didn't happen or didn't succeed.
+    - cron: '43 14 * * 3'
   workflow_dispatch:
     inputs:
       slugs:
@@ -29,22 +35,49 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
-  # Scheduled runs only go ahead at 2 AM Pacific (see the schedule above).
+  # Scheduled runs only go ahead in the slot that is 2 AM Pacific today (see the
+  # schedule above), or as the backup when the 2 AM run is missing.
   # Manual runs always go ahead.
   when:
     runs-on: ubuntu-latest
+    permissions:
+      actions: read
     outputs:
       go: ${{ steps.check.outputs.go }}
     steps:
       - id: check
+        env:
+          GH_TOKEN: ${{ github.token }}
+          EVENT: ${{ github.event_name }}
+          CRON: ${{ github.event.schedule }}
         run: |
-          hour=$(TZ=America/Los_Angeles date +%H)
-          if [ "${{ github.event_name }}" != "schedule" ] || [ "$hour" = "02" ]; then
-            echo "go=true" >> "$GITHUB_OUTPUT"
+          go=false
+          zone=$(TZ=America/Los_Angeles date +%Z)   # PDT in summer, PST in winter
+          if [ "$EVENT" != "schedule" ]; then
+            go=true
+          elif [ "$CRON" = "17 9 * * 3" ]; then
+            [ "$zone" = "PDT" ] && go=true
+          elif [ "$CRON" = "17 10 * * 3" ]; then
+            [ "$zone" = "PST" ] && go=true
           else
-            echo "It's ${hour}:00 in Pacific, not 2 AM: this is the other daylight-saving slot, skipping."
-            echo "go=false" >> "$GITHUB_OUTPUT"
+            # Backup slot: go ahead unless an update already succeeded today.
+            since=$(date -u -d '-8 hours' +%Y-%m-%dT%H:%M:%SZ)
+            # A run counts only if its update job actually ran (not the skipped slot).
+            ran=0
+            for id in $(gh api "repos/${{ github.repository }}/actions/workflows/update.yml/runs?status=success&created=>=$since&per_page=100" --jq '.workflow_runs[].id' || true); do
+              [ "$id" = "${{ github.run_id }}" ] && continue
+              n=$(gh api "repos/${{ github.repository }}/actions/runs/$id/jobs" --jq '[.jobs[] | select(.name=="update" and .conclusion=="success")] | length' || echo 0)
+              [ "$n" -gt 0 ] && ran=1
+            done
+            if [ "$ran" = 0 ]; then
+              echo "No successful update yet today: running the backup."
+              go=true
+            else
+              echo "The 2 AM update already ran today: nothing to do."
+            fi
           fi
+          echo "Trigger: $EVENT ${CRON:+($CRON)}, Pacific zone $zone, go=$go"
+          echo "go=$go" >> "$GITHUB_OUTPUT"
 
   update:
     needs: when
