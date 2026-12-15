@@ -1,8 +1,9 @@
 // Rebuild the site's abbey-data.json from data/events.json + data/sets.json.
 // Usage: node scripts/build.mjs [outFile]   (default dist/abbey-data.json)
+// Also writes abbey-players.json next to it (who has attended, for the N8 Bot).
 
 import { readFileSync, writeFileSync, mkdirSync, existsSync } from 'node:fs';
-import { dirname } from 'node:path';
+import { dirname, join } from 'node:path';
 import { DEFAULTS, newPlayer, ageRd, updatePeriod, winProbability } from './glicko2.mjs';
 
 const PROVISIONAL_RD = 110;     // same cut-off Lichess uses for the "?" mark
@@ -222,7 +223,40 @@ const data = {
   placements,
 };
 function linkedTagOf(id) { return players[id]?.tag ?? id; }
+
+// Everyone with a start.gg account who has ever entered an Abbey (in the
+// standings or in a set), for the N8 Bot's start.gg code lookup. The bot looks
+// up each account's code (start.gg/user/<code>) from the id; this file only
+// says who attended and under which tags. Ids are start.gg's own (before
+// aliases.json merges), so a player with two accounts shows up twice: each
+// account has its own code.
+const roster = {};
+const seen = (id, tag, slug) => {
+  if (!/^startgg_user:\d+$/.test(id) || !eventBySlug[slug]) return;
+  const p = (roster[id] ??= { tags: new Map(), events: new Set(), last: '' });
+  if (isRealTag(tag)) p.tags.set(tag, eventBySlug[slug].date);
+  p.events.add(slug);
+  if (eventBySlug[slug].date > p.last) p.last = eventBySlug[slug].date;
+};
+for (const s of JSON.parse(readFileSync('data/sets.json', 'utf8'))) {
+  seen(s.winner_id, s.winner_tag, s.event); seen(s.loser_id, s.loser_tag, s.event);
+}
+for (const [slug, rows] of Object.entries(rawPlacements)) {
+  for (const p of rows) seen(p.player_id, p.player_tag, slug);
+}
+const rosterOut = Object.entries(roster).map(([id, p]) => {
+  const byDate = [...p.tags].sort((a, b) => (a[1] < b[1] ? 1 : a[1] > b[1] ? -1 : 0)).map(([t]) => t);
+  const tag = tagOverrides[id] ?? players[id]?.tag ?? byDate[0] ?? id;
+  return {
+    id: Number(id.split(':')[1]), tag,
+    ...(byDate.filter(t => t !== tag).length ? { other_tags: byDate.filter(t => t !== tag) } : {}),
+    events: p.events.size, last: p.last,
+  };
+}).sort((a, b) => b.events - a.events || a.tag.localeCompare(b.tag));
+const rosterFile = join(dirname(out), 'abbey-players.json');
 mkdirSync(dirname(out), { recursive: true });
 writeFileSync(out, JSON.stringify(data));
+writeFileSync(rosterFile, JSON.stringify({ generated_at: data.generated_at, players: rosterOut }));
 console.log(`matched ${Object.keys(tagMatches).length} unlinked entries to linked players by tag: ${Object.keys(tagMatches).map(k => linkedTagOf(tagMatches[k])).join(', ')}`);
+console.log(`wrote ${rosterFile}: ${rosterOut.length} start.gg accounts`);
 console.log(`wrote ${out}: ${outSets.length} sets (${skipped} with unlinked players left out), ${Object.keys(players).length} players, last event ${last.event}`);

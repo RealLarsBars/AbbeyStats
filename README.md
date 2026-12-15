@@ -18,7 +18,9 @@ scripts/
   fetch.mjs     pulls results from start.gg into data/
   luckystats.mjs  caches each player's characters from LuckyStats into data/luckystats.json
   glicko2.mjs   the rating math
-  build.mjs     turns data/ into dist/abbey-data.json, the file the site reads
+  build.mjs     turns data/ into dist/abbey-data.json, the file the site reads, plus
+                dist/abbey-players.json (every start.gg account that ever entered an
+                Abbey, with its tags), which the N8 Bot uses for /startggcode
   publish.mjs   uploads that file to sfmelee.com (manual only, not used by the workflow)
 .github/workflows/update.yml   runs fetch and build every Wednesday at 2 AM Pacific, then deploys GitHub Pages
 site/
